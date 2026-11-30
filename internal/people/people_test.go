@@ -2,6 +2,7 @@ package people
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -48,5 +49,25 @@ func TestNames(t *testing.T) {
 	m, _, _, err := d.Member(ctx, "a")
 	if err != nil || m.FirstName != "" || m.LastName != "" || !m.Private {
 		t.Fatalf("privato: %+v %v", m, err)
+	}
+}
+
+// Lezione senza partecipanti registrati: lista vuota, non nil (in JSON "[]" e non "null", che l'app non sa leggere).
+func TestClassParticipantsEmpty(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	ms, _, err := d.ClassParticipants(ctx, "nessuna", 20261130)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ms == nil {
+		t.Fatal("ClassParticipants ha restituito nil: in JSON diventa null")
+	}
+	if b, _ := json.Marshal(map[string]any{"participants": ms}); string(b) != `{"participants":[]}` {
+		t.Fatalf("JSON: %s", b)
 	}
 }

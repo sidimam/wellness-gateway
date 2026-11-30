@@ -4,6 +4,21 @@ Una voce per ogni modifica, la più recente in alto, raggruppate per giorno. Ser
 senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, perché, dove, come è stato provato).
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
+## 2026-11-30
+- **Mock API (`scripts/mockui.py`) allineato all'app iOS** (richiesta «sistema anche il gateway per il messaggio
+  "Non è stato possibile leggere i dati perché non sono presenti"»). Il messaggio è l'errore di Swift per un campo
+  obbligatorio mancante; nel simulatore compariva in walkthrough, Lezioni e Prenotazioni perché tre risposte del
+  mock erano incomplete rispetto al gateway vero: `tracked` della lezione PILATES (solo `state`, ora un Item
+  completo), `/settings` senza `priorityNotifications`, `/people/leaderboard` senza `facilityId` e `trend` (ora
+  legge `trend` dalla query). Il gateway Go non aveva il problema: nessuna modifica al container, versione invariata
+  (v0.2.13). Nuovo test `TestClassParticipantsEmpty` (`internal/people/people_test.go`): una lezione senza
+  partecipanti dà `"participants": []` e non `null`, che l'app non saprebbe leggere.
+  Prove: programma Swift con i modelli veri dell'app (`GatewayClient.swift`, `Models.swift`) contro il mock: 15
+  endpoint su 15 decodificati (prima falliva su classes, settings e leaderboard); stesso controllo contro il gateway
+  Go compilato in locale con dati vuoti: tutte le liste arrivano `[]`; `go test ./...` e `go vet` ok; app 1.2.0 (26)
+  nel simulatore iPhone 18 Pro Max sul mock: Lezioni (2 lezioni), Prenotazioni e Scheduler senza messaggio; web UI
+  del mock nel browser: Impostazioni («Notifiche prioritarie» attiva) e Persone (classifica) senza errori in console.
+
 ## 2026-11-16
 - Nuovo `changelog.md`: storia ricostruita dai commit (strumento `tools/changelog_da_git.sh` della cartella Claude); da qui in poi ogni commit aggiunge la sua voce in cima.
 
