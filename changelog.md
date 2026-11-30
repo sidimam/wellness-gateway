@@ -5,6 +5,9 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-11-30
+- **README**: la sezione Cloudflare Access indica dove l'app iOS mette il service token (Altro › Header o il modulo «Collega al
+  gateway») invece del vecchio «Altro › Server di casa». Nella wiki `Installation.md` tolto il rimando a «Connessione tramite
+  Cloudflare Access», che dall'app 1.2.0 (26) non esiste più. Solo documentazione.
 - **Mock API (`scripts/mockui.py`) allineato all'app iOS** (richiesta «sistema anche il gateway per il messaggio
   "Non è stato possibile leggere i dati perché non sono presenti"»). Il messaggio è l'errore di Swift per un campo
   obbligatorio mancante; nel simulatore compariva in walkthrough, Lezioni e Prenotazioni perché tre risposte del
