@@ -5,6 +5,24 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **0.2.18 in produzione su Unraid** (tag annotato `v0.2.18` su `698c88f`). Codice nel commit `698c88f`; questa voce nel
+  commit successivo.
+  - **CI.** Run di `main` `47647963550`: test con Go 1.27 e le action nuove, build amd64 e arm64, Trivy pulito, nessun push.
+    Run del tag `47648350006`: tutto verde anche nel percorso che le PR non provano, cioè login, pubblicazione multi-arch e
+    `cache-from type=gha`. Trivy 0 vulnerabilità su amd64 e arm64 (Alpine 3.24.4). Nella pubblicazione tutti gli strati
+    risultano `CACHED`, quindi sono gli stessi scansionati. `0.2.18` = `latest` = `sha256:a6ba37ff…`, revisione `698c88f`.
+    Resta l'avviso Node 20 solo per setup-qemu e login.
+  - **Deploy.** Prima del deploy `state.json.bak-0.2.17-202612061321` (0600) e `my-wellness-gateway.xml.bak-0.2.17-202612061321`.
+    Poi tag `0.2.18` nel template e `update_container`. Esito: `healthy`, «APNs attivo … production=true», «Telegram
+    attivo», `/healthz` `v0.2.18` in LAN e dal dominio pubblico; `no-new-privileges`, `CapDrop ALL` + CHOWN/SETUID/SETGID,
+    256 MiB; `people.db` riaperto in WAL, nessun errore nel log. Sul NAS tolti i `bak-0.2.15` di stato e template (ultimi
+    due per file); resta `state.json.pre-0.2.15`.
+  - **PR.** Dopo il push su `main` Dependabot ha chiuso da solo le #2–#7 alle 12:14 UTC: «up-to-date now», per sqlite «no
+    longer updatable». Non resta quindi nessuna versione da ignorare, come succederebbe chiudendole a mano. Ognuna ha
+    ricevuto il commento con il commit e la release.
+  - **Fuori dal repo.** Wiki (pagina Changelog con la v0.2.18); kit (template di produzione `0.2.18`, stato dopo
+    l'aggiornamento, template del repo, manuale rigenerato; voce in `WellnessBooking/changelog.md`); RepoCasa
+    `docs/sicurezza/sessioni/wellness.md` e `smart-home-pipeline.md` (`ca91148`).
 - **v0.2.18: Go 1.27, driver SQLite 1.62.0 e action alla nuova major** (PR di Dependabot #2–#7 valutate e riportate a
   mano, mai unite). Nessun cambio al codice Go.
   - **#2 `golang` 1.26-alpine → 1.27-alpine** (stadio di build, oggi 1.27.4): presa. La 1.27.4 è la quarta correzione
