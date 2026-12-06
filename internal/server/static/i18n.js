@@ -288,6 +288,35 @@
     'Password mywellness legate al proprio profilo': ['mywellness passwords bound to their profile', 'Contraseñas mywellness ligadas a su perfil', 'Mots de passe mywellness liés à leur profil', 'mywellness-Passwörter an ihr Profil gebunden'],
     'Chiave delle notifiche push protetta': ['Push notification key protected', 'Clave de las notificaciones push protegida', 'Clé des notifications push protégée', 'Push-Schlüssel geschützt'],
   });
+  // chiusure del centro (0.2.16)
+  Object.assign(T, {
+    'Chiusure del centro': ['Club closures', 'Cierres del centro', 'Fermetures du club', 'Schließtage des Studios'],
+    'Caricamento…': ['Loading…', 'Cargando…', 'Chargement…', 'Wird geladen…'],
+    'Centro chiuso': ['Club closed', 'Centro cerrado', 'Club fermé', 'Studio geschlossen'],
+    'Nei giorni di chiusura il gateway non prova a prenotare: le lezioni seguite restano ferme come «Centro chiuso» e ripartono da sole se la chiusura viene tolta. Le festività nazionali italiane sono chiuse in automatico; se il centro quel giorno apre, segnala aperta.': [
+      'On closure days the gateway does not try to book: tracked classes stay on hold as “Club closed” and resume by themselves if the closure is removed. Italian national holidays are closed automatically; if the club opens that day, mark it open.',
+      'En los días de cierre el gateway no intenta reservar: las clases seguidas quedan en pausa como «Centro cerrado» y se reanudan solas si se quita el cierre. Los festivos nacionales italianos se cierran automáticamente; si el centro abre ese día, márcalo abierto.',
+      'Les jours de fermeture, le gateway n\'essaie pas de réserver : les cours suivis restent en pause comme « Club fermé » et reprennent seuls si la fermeture est retirée. Les jours fériés nationaux italiens sont fermés automatiquement ; si le club ouvre ce jour-là, marquez-le ouvert.',
+      'An Schließtagen versucht das Gateway nicht zu buchen: verfolgte Kurse bleiben als „Studio geschlossen“ angehalten und laufen von selbst weiter, wenn der Schließtag entfernt wird. Italienische Nationalfeiertage sind automatisch geschlossen; öffnet das Studio an dem Tag, markiere ihn als offen.'],
+    'Quando': ['When', 'Cuándo', 'Quand', 'Wann'], 'Motivo': ['Reason', 'Motivo', 'Motif', 'Grund'], 'Origine': ['Source', 'Origen', 'Origine', 'Quelle'],
+    'Lezioni ferme': ['Classes on hold', 'Clases en pausa', 'Cours en pause', 'Angehaltene Kurse'],
+    'inserita a mano': ['added by hand', 'añadido a mano', 'ajoutée à la main', 'manuell eingetragen'],
+    'festività nazionale': ['national holiday', 'festivo nacional', 'jour férié national', 'Nationalfeiertag'],
+    'avviso del centro': ['club notice', 'aviso del centro', 'avis du club', 'Hinweis des Studios'],
+    'Segna aperto': ['Mark open', 'Marcar abierto', 'Marquer ouvert', 'Als offen markieren'],
+    'Altre festività nazionali': ['Other national holidays', 'Otros festivos nacionales', 'Autres jours fériés nationaux', 'Weitere Nationalfeiertage'],
+    'Richiudi': ['Close again', 'Volver a cerrar', 'Refermer', 'Wieder schließen'],
+    'Nessuna chiusura in programma.': ['No closures scheduled.', 'Ningún cierre previsto.', 'Aucune fermeture prévue.', 'Keine Schließtage geplant.'],
+    'Festività in cui il centro è aperto:': ['Holidays when the club is open:', 'Festivos en los que el centro abre:', 'Jours fériés où le club est ouvert :', 'Feiertage, an denen das Studio offen ist:'],
+    'Aggiungi chiusura': ['Add closure', 'Añadir cierre', 'Ajouter une fermeture', 'Schließtag hinzufügen'],
+    'Dal': ['From', 'Desde', 'Du', 'Von'], 'Al (vuoto = un giorno)': ['To (empty = one day)', 'Hasta (vacío = un día)', 'Au (vide = un jour)', 'Bis (leer = ein Tag)'],
+    'Dalle (vuoto = tutto il giorno)': ['From time (empty = all day)', 'Desde las (vacío = todo el día)', 'De (vide = toute la journée)', 'Ab Uhrzeit (leer = ganzer Tag)'],
+    'Alle': ['To time', 'Hasta las', 'À', 'Bis Uhrzeit'],
+    'es. Club chiuso per manutenzione': ['e.g. Club closed for maintenance', 'p. ej. Club cerrado por mantenimiento', 'ex. Club fermé pour maintenance', 'z. B. Studio wegen Wartung geschlossen'],
+    "Le chiusure le cambia l'amministratore.": ['Closures are changed by the administrator.', 'Los cierres los cambia el administrador.', 'Les fermetures sont modifiées par l\'administrateur.', 'Schließtage ändert der Administrator.'],
+    'Segnare il centro aperto in questa festività? Il gateway tornerà a prenotare quel giorno.': ['Mark the club open on this holiday? The gateway will book on that day again.', '¿Marcar el centro abierto en este festivo? El gateway volverá a reservar ese día.', 'Marquer le club ouvert ce jour férié ? Le gateway réservera de nouveau ce jour-là.', 'Studio an diesem Feiertag als offen markieren? Das Gateway bucht an dem Tag wieder.'],
+    'Togliere questa chiusura? Le lezioni ferme tornano in prenotazione.': ['Remove this closure? Classes on hold go back to booking.', '¿Quitar este cierre? Las clases en pausa vuelven a reservarse.', 'Retirer cette fermeture ? Les cours en pause reprennent la réservation.', 'Diesen Schließtag entfernen? Angehaltene Kurse werden wieder gebucht.'],
+  });
   T['Valgono per questo browser.'] = ['They apply to this browser.', 'Valen para este navegador.', 'Ils s\'appliquent à ce navigateur.', 'Gelten für diesen Browser.'];
 
   function bindPrefs() {

@@ -172,7 +172,8 @@ func (s *Store) flush() error {
 // In memoria Device.Token è già l'impronta SHA-256 del Bearer (0.2.15); Profile.Token è la sessione mywellness in
 // chiaro, che sul disco va cifrata.
 func (s *Store) statePersisted() (persisted, error) {
-	p := persisted{Settings: s.state.Settings, Items: s.state.Items, Log: s.state.Log}
+	p := persisted{Settings: s.state.Settings, UserSettings: s.state.UserSettings, Closures: s.state.Closures,
+		HolidayOpen: s.state.HolidayOpen, Items: s.state.Items, Log: s.state.Log}
 	for _, u := range s.state.Users {
 		p.Users = append(p.Users, userP{User: u, PasswordHash: u.PasswordHash, Salt: u.Salt})
 	}
@@ -219,13 +220,19 @@ type profileP struct {
 	TokenEnc    string `json:"tokenEnc,omitempty"` // dalla 0.2.15: sessione cifrata (AAD mwtoken:<id>)
 	MWUserID    string `json:"mwUserId"`
 }
+
+// Ogni campo di model.State deve esserci anche qui (lo controlla TestPersistedHasEveryStateField): prima della
+// 0.2.16 mancavano userSettings (impostazioni personali perse a ogni riavvio dalla 0.1.17) e le chiusure.
 type persisted struct {
-	Users    []userP         `json:"users"`
-	Devices  []deviceP       `json:"devices"`
-	Profiles []profileP      `json:"profiles"`
-	Items    []model.Item    `json:"items"`
-	Settings model.Settings  `json:"settings"`
-	Log      []model.LogLine `json:"log"`
+	Users        []userP                   `json:"users"`
+	Devices      []deviceP                 `json:"devices"`
+	Profiles     []profileP                `json:"profiles"`
+	Items        []model.Item              `json:"items"`
+	Settings     model.Settings            `json:"settings"`
+	UserSettings map[string]model.Settings `json:"userSettings,omitempty"`
+	Closures     []model.Closure           `json:"closures,omitempty"`
+	HolidayOpen  []string                  `json:"holidayOpen,omitempty"`
+	Log          []model.LogLine           `json:"log"`
 }
 
 // UnmarshalJSON ricompone lo stato dai campi persistiti.
@@ -234,7 +241,8 @@ func (s *Store) unmarshal(data []byte) error {
 	if err := json.Unmarshal(data, &p); err != nil {
 		return err
 	}
-	s.state = model.State{Settings: p.Settings, Items: p.Items, Log: p.Log}
+	s.state = model.State{Settings: p.Settings, UserSettings: p.UserSettings, Closures: p.Closures,
+		HolidayOpen: p.HolidayOpen, Items: p.Items, Log: p.Log}
 	for _, u := range p.Users {
 		u.User.PasswordHash, u.User.Salt = u.PasswordHash, u.Salt
 		s.state.Users = append(s.state.Users, u.User)

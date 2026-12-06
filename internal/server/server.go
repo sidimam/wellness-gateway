@@ -209,7 +209,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/settings", auth(s.putSettings))      // personali (tutti) o predefinite (?scope=default, admin)
 	mux.HandleFunc("DELETE /api/v1/settings", auth(s.resetSettings)) // torna alle predefinite
 	mux.HandleFunc("GET /api/v1/log", auth(s.getLog))
-	mux.HandleFunc("GET /api/v1/security", auth(s.security)) // livello di sicurezza (amministratori, anche dall'app)
+	mux.HandleFunc("GET /api/v1/security", auth(s.security))     // livello di sicurezza (amministratori, anche dall'app)
+	mux.HandleFunc("GET /api/v1/closures", auth(s.listClosures)) // chiusure del centro (0.2.16)
+	mux.HandleFunc("POST /api/v1/closures", auth(s.addClosure))  // solo amministratori, anche dall'app
+	mux.HandleFunc("DELETE /api/v1/closures/{id}", auth(s.deleteClosure))
 
 	mux.HandleFunc("GET /api/v1/users", admin(s.listUsers))
 	mux.HandleFunc("POST /api/v1/users", admin(s.addUser))
@@ -1051,6 +1054,36 @@ type classOut struct {
 	End     time.Time   `json:"end"`
 	OpensOn *time.Time  `json:"opensOn,omitempty"`
 	Tracked *model.Item `json:"tracked,omitempty"`
+	Closure *closureTag `json:"closure,omitempty"` // il centro è chiuso all'ora della lezione (0.2.16)
+}
+
+// closureTag è il riassunto della chiusura che copre una lezione.
+type closureTag struct {
+	ID   string `json:"id"`
+	Note string `json:"note,omitempty"`
+}
+
+// closureTags restituisce una funzione che, per l'inizio di una lezione del profilo, dà la chiusura che la copre.
+func (s *Server) closureTags(profileID string) func(time.Time) *closureTag {
+	var closures []model.Closure
+	fac := ""
+	s.Store.Read(func(st *model.State) {
+		closures = st.EffectiveClosures(time.Now(), mywellness.Rome)
+		for _, p := range st.Profiles {
+			if p.ID == profileID {
+				fac = p.FacilityID
+			}
+		}
+	})
+	return func(start time.Time) *closureTag {
+		local := start.In(mywellness.Rome)
+		for _, c := range closures {
+			if c.Covers(fac, local) {
+				return &closureTag{ID: c.ID, Note: c.Note}
+			}
+		}
+		return nil
+	}
 }
 
 func (s *Server) classes(w http.ResponseWriter, r *http.Request, p principal) {
@@ -1073,13 +1106,14 @@ func (s *Server) classes(w http.ResponseWriter, r *http.Request, p principal) {
 			}
 		}
 	})
+	closedAt := s.closureTags(id)
 	filter := strings.ToLower(r.URL.Query().Get("q"))
 	out := make([]classOut, 0, len(events))
 	for _, ev := range events {
 		if filter != "" && !strings.Contains(strings.ToLower(ev.Name+" "+ev.AssignedTo+" "+ev.Room), filter) {
 			continue
 		}
-		c := classOut{ClassEvent: ev, Start: ev.Start(), End: ev.End(), OpensOn: ev.OpensOn()}
+		c := classOut{ClassEvent: ev, Start: ev.Start(), End: ev.End(), OpensOn: ev.OpensOn(), Closure: closedAt(ev.Start())}
 		if it, ok := items[ev.Key()]; ok {
 			itc := it
 			c.Tracked = &itc
@@ -1109,13 +1143,14 @@ func (s *Server) bookings(w http.ResponseWriter, r *http.Request, p principal) {
 			}
 		}
 	})
+	closedAt := s.closureTags(id)
 	out := []classOut{}
 	now := time.Now()
 	for _, ev := range events {
 		if !ev.IsParticipant || !ev.Start().After(now) {
 			continue
 		}
-		c := classOut{ClassEvent: ev, Start: ev.Start(), End: ev.End(), OpensOn: ev.OpensOn()}
+		c := classOut{ClassEvent: ev, Start: ev.Start(), End: ev.End(), OpensOn: ev.OpensOn(), Closure: closedAt(ev.Start())}
 		if it, ok := items[ev.Key()]; ok {
 			itc := it
 			c.Tracked = &itc

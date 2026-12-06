@@ -28,13 +28,26 @@ ATT = {"m1": [("c2", 20261101, "PILATES", iso(20)), ("c1", 20261031, "Group Refo
 def participants(cid):
     found = [m for k, m in MEMBERS.items() if any(a[0] == cid for a in ATT[k])]
     return found or list(MEMBERS.values())   # lezioni del calendario vero: tutti i soci di prova
+DAY1 = (now + dt.timedelta(days=1)).strftime("%Y-%m-%d")
+CLOSURES = [{"id": "cl1", "from": DAY1, "note": "Club chiuso per manutenzione", "facilityId": "f1", "source": "manual", "createdBy": "admin", "createdAt": iso(-24)}]
+OPEN_HOLIDAYS = []
+def holiday_list():   # festività nazionali dei prossimi 12 mesi (date fisse: basta per la prova)
+    out = []
+    for y in (now.year, now.year + 1):
+        for m, d, n in ((1, 1, "Capodanno"), (1, 6, "Epifania"), (4, 25, "Festa della Liberazione"), (5, 1, "Festa dei lavoratori"), (6, 2, "Festa della Repubblica"), (8, 15, "Ferragosto"), (11, 1, "Ognissanti"), (12, 8, "Immacolata Concezione"), (12, 25, "Natale"), (12, 26, "Santo Stefano")):
+            ds = f"{y}-{m:02d}-{d:02d}"
+            if now.strftime("%Y-%m-%d") <= ds <= (now + dt.timedelta(days=365)).strftime("%Y-%m-%d"): out.append({"date": ds, "name": n})
+    return out
+CLASSES.append({"id": "c3", "partitionDate": 20261102, "name": "Group Reformer", "start": iso(26), "end": iso(27), "startDate": local(26), "endDate": local(27), "numberOfParticipants": 0, "maxParticipants": 7, "availablePlaces": 7, "room": "Studio Reformer", "assignedTo": "ISTRUTTORE",
+                "closure": {"id": "cl1", "note": "Club chiuso per manutenzione"},
+                "tracked": {"id": "p1|c3|20261102", "profileId": "p1", "classId": "c3", "partitionDate": 20261102, "name": "Group Reformer", "start": iso(26), "end": iso(27), "state": "closed", "closureId": "cl1", "recurring": True, "attempts": 0, "lastMessage": "Centro chiuso: Club chiuso per manutenzione"}})
 RULES = [{"id": "r", "pattern": "Reformer", "daysBefore": 3, "hour": 5, "minute": 1, "alsoAt": "07:01", "maxBookings": 3, "maxPerWeek": 2},
          {"id": "default", "pattern": "*", "daysBefore": 7, "hour": 5, "minute": 1, "maxBookings": 0}]
 
 # Livello di sicurezza: risposta vera di un gateway 0.2.14 in Docker senza le opzioni di sicurezza del template.
 SECURITY = json.loads('{"punteggio": 88, "livello": "medio", "controlli": [{"area": "Gateway", "id": "setup", "titolo": "Configurazione iniziale chiusa", "stato": "ok", "peso": 3, "dettaglio": "1 utente; il primo avvio (creazione dell\'amministratore) non è più disponibile."}, {"area": "Gateway", "id": "blocco", "titolo": "Blocco dei tentativi di accesso", "stato": "ok", "peso": 3, "dettaglio": "5 errori dallo stesso indirizzo o 10 sullo stesso nome utente bloccano l\'accesso per 15 minuti; gli header del proxy contano solo se arrivano da cloudflared."}, {"area": "Gateway", "id": "header", "titolo": "Header di sicurezza e CSP", "stato": "ok", "peso": 1, "dettaglio": "Ogni pagina vieta l\'incorniciamento, il tipo dei file non si indovina e gli script vengono solo dal gateway (CSP)."}, {"area": "Gateway", "id": "timeout", "titolo": "Timeout delle connessioni", "stato": "ok", "peso": 1, "dettaglio": "Lettura 30 s, scrittura 2 min, inattività 2 min: una connessione lenta non tiene occupato il server."}, {"area": "Gateway", "id": "soci", "titolo": "Soci visibili solo ai centri dei propri profili", "stato": "ok", "peso": 3, "dettaglio": "0 soci nel database; ognuno vede solo quelli dei centri dei suoi profili, schede e partecipanti compresi."}, {"area": "Gateway", "id": "chiave", "titolo": "Chiave di cifratura delle password mywellness", "stato": "attenzione", "peso": 2, "dettaglio": "La chiave è in /config/secret.key, accanto a state.json: chi ha una copia della cartella (backup compresi) può decifrare le password.", "rimedio": "Metti la chiave in WG_SECRET_KEY nel template (32+ caratteri casuali) e reinserisci le password dei profili."}, {"area": "Gateway", "id": "token", "titolo": "Token dei dispositivi salvati come impronta", "stato": "attenzione", "peso": 2, "dettaglio": "I token di web UI e app sono in chiaro in state.json: chi copia il file entra come quei dispositivi.", "rimedio": "In arrivo con la 0.2.15 (impronta SHA-256, migrazione automatica, nessun nuovo accesso).", "inArrivo": true}, {"area": "Gateway", "id": "mwtoken", "titolo": "Sessioni mywellness cifrate", "stato": "ok", "peso": 1, "dettaglio": "In state.json non c\'è nessuna sessione mywellness in chiaro."}, {"area": "Gateway", "id": "file", "titolo": "Permessi dei file in /config", "stato": "ok", "peso": 2, "dettaglio": "state.json, secret.key, people.db: leggibili solo dal gateway (600)."}, {"area": "Container", "id": "utente", "titolo": "Gira senza privilegi di root", "stato": "ok", "peso": 2, "dettaglio": "Il processo gira come nobody (99:100); root serve solo all\'avvio per sistemare i permessi di /config."}, {"area": "Container", "id": "base", "titolo": "Immagine base supportata", "stato": "ok", "peso": 3, "dettaglio": "Alpine 3.24, supportata fino al 2028-06-01."}, {"area": "Container", "id": "nnp", "titolo": "Niente nuovi privilegi (no-new-privileges)", "stato": "attenzione", "peso": 1, "dettaglio": "Un programma setuid nel container potrebbe ottenere privilegi in più.", "rimedio": "Negli Extra Parameters del template: --security-opt no-new-privileges:true"}, {"area": "Container", "id": "cap", "titolo": "Solo le capability necessarie", "stato": "attenzione", "peso": 1, "dettaglio": "Il container ha 11 capability in più del necessario: DAC_OVERRIDE, FOWNER, FSETID, KILL, SETPCAP, NET_BIND_SERVICE, NET_RAW, SYS_CHROOT, MKNOD, AUDIT_WRITE, SETFCAP.", "rimedio": "Negli Extra Parameters: --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID"}, {"area": "Container", "id": "memoria", "titolo": "Limite di memoria", "stato": "attenzione", "peso": 1, "dettaglio": "Nessun limite: un errore o un attacco può consumare la memoria del NAS.", "rimedio": "Negli Extra Parameters: --memory=256m"}, {"area": "App iPhone", "id": "dispositivi", "titolo": "Dispositivi collegati in uso", "stato": "ok", "peso": 2, "dettaglio": "3 dispositivi, tutti visti negli ultimi 60 giorni."}, {"area": "App iPhone", "id": "build", "titolo": "App aggiornata", "stato": "ok", "peso": 1, "dettaglio": "Nessun iPhone collegato."}], "aree": {"App iPhone": 100, "Container": 81, "Gateway": 89}, "conteggi": {"attenzione": 5, "ok": 11, "rischio": 0}, "versione": "mock", "elencoAree": ["Gateway", "Container", "App iPhone"]}')
 
-def route(method, path, query=""):
+def route(method, path, query="", body=None):
     p = path
     if p == "/api/v1/setup": return {"version": "mock", "needsSetup": False}
     USER = {"id": "u1", "username": "admin", "displayName": "Prova", "isAdmin": True}
@@ -46,6 +59,7 @@ def route(method, path, query=""):
     if p.startswith("/api/v1/log"): return []
     if p.startswith("/api/v1/items"):
         return [{"id": "p1|c9|1", "profileId": "p1", "classId": "c9", "partitionDate": 20261105, "name": "Group Reformer", "start": iso(80), "end": iso(81), "state": "pending", "fireAt": iso(10), "fireTimes": [iso(10), iso(12)], "recurring": True, "attempts": 0, "lastMessage": ""},
+                CLASSES[2]["tracked"],
                 {"id": "p1|c1|20261031", "profileId": "p1", "classId": "c1", "partitionDate": 20261031, "name": "Group Reformer", "start": iso(-3), "end": iso(-2), "state": "booked", "recurring": True, "attempts": 1, "lastMessage": "Prenotata"}]
     if p.endswith("/bookings"): return []
     if "/classes/" in p and p.endswith("/participants"):
@@ -62,6 +76,23 @@ def route(method, path, query=""):
     if p == "/api/v1/users": return []
     if p == "/api/v1/telegram/test": return {"ok": True}
     if p == "/api/v1/security": return dict(SECURITY, quando=iso(0))
+    if p == "/api/v1/closures" and method == "POST":
+        d = body or {}
+        if not d.get("from"): return 400, {"error": "data di inizio non valida (AAAA-MM-GG)"}
+        hol = {h["date"]: h["name"] for h in holiday_list()}
+        if d["from"] in OPEN_HOLIDAYS and not d.get("to") and not d.get("startTime"):
+            OPEN_HOLIDAYS.remove(d["from"]); return 201, {"id": "holiday-" + d["from"], "from": d["from"], "note": hol.get(d["from"], ""), "source": "holiday"}
+        if d["from"] in hol and not d.get("to") and not d.get("startTime"): return 409, {"error": "è già chiusa: " + hol[d["from"]] + " (festività nazionale)"}
+        c = {"id": "cl%d" % (len(CLOSURES) + 10), "from": d["from"], "to": d.get("to") or "", "startTime": d.get("startTime") or "", "endTime": d.get("endTime") or "", "note": d.get("note") or "", "facilityId": "f1", "source": "manual", "createdBy": "admin", "createdAt": iso(0)}
+        CLOSURES.append(c); return 201, c
+    if p.startswith("/api/v1/closures/") and method == "DELETE":
+        cid = p.rsplit("/", 1)[1]
+        if cid.startswith("holiday-"): OPEN_HOLIDAYS.append(cid[8:]); return {"ok": True}
+        CLOSURES[:] = [c for c in CLOSURES if c["id"] != cid]; return {"ok": True}
+    if p == "/api/v1/closures":
+        hol = [h for h in holiday_list() if h["date"] not in OPEN_HOLIDAYS]
+        lst = [dict(c, affected=1 if c["id"] == "cl1" else 0) for c in CLOSURES] + [{"id": "holiday-" + h["date"], "from": h["date"], "note": h["name"], "source": "holiday", "affected": 0} for h in hol]
+        return {"closures": sorted(lst, key=lambda c: c["from"]), "openHolidays": [h for h in holiday_list() if h["date"] in OPEN_HOLIDAYS], "canEdit": True}
     return {}
 
 class H(SimpleHTTPRequestHandler):
@@ -69,8 +100,14 @@ class H(SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def _api(self, method):
         u = urlparse(self.path)
-        body = json.dumps(route(method, u.path, u.query)).encode()
-        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+        n = int(self.headers.get("Content-Length") or 0)
+        try: inp = json.loads(self.rfile.read(n) or b"null") if n else None
+        except ValueError: inp = None
+        out = route(method, u.path, u.query, inp)
+        code = 200
+        if isinstance(out, tuple): code, out = out
+        body = json.dumps(out).encode()
+        self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     def do_GET(self):
         u = urlparse(self.path)
         if u.path.startswith("/api/") or u.path == "/healthz": return self._api("GET")

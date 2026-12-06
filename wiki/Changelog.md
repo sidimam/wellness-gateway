@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.16 (2026-12-06)
+Club closures: no booking attempts when the club is closed.
+- **Italian national holidays are closures automatically** (1/1, 6/1, Easter and Easter Monday, 25/4, 1/5, 2/6, 15/8, 1/11, 8/12, 25/12, 26/12). If the club opens on a holiday, *Segna aperto* in Settings.
+- **Closures in Settings** (*Chiusure del centro*, administrators; everyone can see them): one day or a range, optionally a time window, with a reason. API `GET/POST /closures`, `DELETE /closures/{id}` — see [API Reference](API-Reference).
+- **New item state `closed`**: a tracked class on a closure day stops (no checks, no booking, no waiting list) with the message "Centro chiuso: <reason>" and a normal notification. It goes back to *pending* if the closure is removed, and becomes *expired* quietly once the class has passed. Bookings already made are not touched. Classes and bookings carry `closure: {id, note}`.
+- Why: the public schedule lists classes on closed days as bookable, so the gateway kept watching a Group Reformer on 8 December (17,000+ checks) and could have booked a class that would not take place, using up the weekly Reformer quota.
+- **Fix: personal settings survive restarts.** Since v0.1.17 `userSettings` was kept only in memory and lost at every container restart or update; now it is saved in `state.json` (as are closures). A new test fails if a state field is not saved.
+- Older iOS app builds show a `closed` item as an error with the "Centro chiuso: …" message; the next build shows it properly.
+
 ## v0.2.15 (2026-12-06)
 Credentials at rest (audit M4).
 - **Device tokens stored as SHA-256** (`tokenHash`), looked up in constant time; converted automatically at start-up, devices stay signed in.

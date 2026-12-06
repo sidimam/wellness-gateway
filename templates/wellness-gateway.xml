@@ -21,7 +21,10 @@
   <DonateLink/>
   <Beta>False</Beta>
   <Date>2026-12-06</Date>
-  <Changes>### 2026-12-06 (v0.2.15)
+  <Changes>### 2026-12-06 (v0.2.16)
+- Club closures: no booking attempts on closure days. Italian national holidays are closed automatically (mark one open if the club opens); other closures are added in Settings. Tracked classes on those days become "closed" and resume if the closure is removed. Fix: personal settings are now saved and survive restarts.
+
+### 2026-12-06 (v0.2.15)
 - Credentials at rest: device tokens stored as SHA-256 (devices stay signed in), mywellness sessions encrypted, passwords bound to their profile; automatic copy state.json.pre-0.2.15 before the conversion. Changing a password signs out the user's other devices. WG_SECRET_KEY accepts hex: plus the raw key.
 
 ### 2026-12-06 (v0.2.14)

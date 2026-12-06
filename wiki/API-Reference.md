@@ -28,10 +28,18 @@ Base path `/api/v1`, JSON. Authentication: `Authorization: Bearer <token>` obtai
 ## Items (tracked classes)
 - `GET /items?profile=` ; `POST /items` `{profileId, classId, partitionDate, recurring}` ; `DELETE /items/{id}?rule=1` (also stop the weekly rule) ; `POST /items/{id}/retry`
 - Item: `id, profileId, classId, partitionDate, name, start, end, room, trainer, pictureUrl, serverOpensOn, fireAt, recurring, state, lastMessage, lastCheck, attempts, bookedAt, availablePlaces, maxParticipants`
-- States: `pending, bursting, watching, waitingList, booked, failed, expired, cancelled`
+- Item: also `closureId` when the item is on hold for a club closure
+- States: `pending, bursting, watching, waitingList, booked, failed, expired, cancelled, closed` (`closed` since v0.2.16: no booking attempts on a club closure day; back to `pending` if the closure is removed, `expired` once the class has passed)
+- Classes (`/profiles/{id}/classes`) and bookings carry `closure: {id, note}` when a club closure covers them
 
 ## Engine
 - `GET /settings`, `PUT /settings` (admin), `GET /log?profile=&limit=`, `GET /status`
 - `GET /security` (administrators, also from the app) → `{punteggio, livello: alto|medio|basso, aree: {area: score}, elencoAree, conteggi: {ok, attenzione, rischio}, controlli: [{area, id, titolo, stato: ok|attenzione|rischio, peso, dettaglio, rimedio, inArrivo}], quando, versione}`
+## Club closures (v0.2.16)
+- `GET /closures` (every user) → `{closures: [{id, from, to, startTime, endTime, note, facilityId, source: manual|holiday|technogym, createdBy, createdAt, affected}], openHolidays: [{date, name}], canEdit}`. Lists current and future closures, Italian national holidays included (ids `holiday-YYYY-MM-DD`); `affected` = tracked classes on hold for that closure.
+- `POST /closures` (administrators, also from the app) `{from, to?, startTime?, endTime?, note?}` → 201 with the closure. Dates `YYYY-MM-DD`, times `HH:MM`; empty `to` = one day, empty times = all day; at most 366 days, not in the past; note up to 120 characters. With only `from` on a holiday marked open, it closes it again; on a holiday still closed → 409. An identical closure → 409.
+- `DELETE /closures/{id}` (administrators): removes a closure; on a `holiday-…` id marks that holiday **open** (the gateway books that day again).
+- National holidays: 1/1, 6/1, Easter Sunday and Monday, 25/4, 1/5, 2/6, 15/8, 1/11, 8/12, 25/12, 26/12 (no local patron saints).
+
 ## Admin
 - `GET /users` (with `profileId`/`profileLabel` of the person's own profile), `PUT /users/{id}` `{username?, displayName?, isAdmin?, password?}`, `POST /users` `{username, password, displayName, isAdmin, mywellness?}` (creates the person's own profile too), `DELETE /users/{id}`, `POST /users/{id}/password`, `GET /devices`, `DELETE /devices/{id}`

@@ -7,7 +7,7 @@ const fmtD = d => new Date(d).toLocaleString('it-IT', { weekday: 'short', day: '
 const fmtT = d => new Date(d).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const avatar = (pr, name, size = 32) => pr && (pr.thumbUrl || pr.pictureUrl) ? `<img class="avatar" src="${esc(pr.thumbUrl || pr.pictureUrl)}" alt="" style="width:${size}px;height:${size}px">` : `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size / 2.4)}px">${esc((name || '?').trim().slice(0, 1).toUpperCase())}</span>`;
-const STATE = { pending: 'In attesa', bursting: 'Prenotazione in corso', watching: 'Osservazione: piena', waitingList: "Lista d'attesa", booked: 'Prenotata', failed: 'Errore', expired: 'Scaduta', cancelled: 'Disdetta' };
+const STATE = { pending: 'In attesa', bursting: 'Prenotazione in corso', watching: 'Osservazione: piena', waitingList: "Lista d'attesa", booked: 'Prenotata', failed: 'Errore', expired: 'Scaduta', cancelled: 'Disdetta', closed: 'Centro chiuso' };
 
 async function api(path, opts = {}) {
   const r = await fetch('/api/v1' + path, { ...opts, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
@@ -140,7 +140,7 @@ const itemCard = (it, actions) => `<div class="item">${it.pictureUrl ? `<img src
   ${it.state === 'pending' && it.fireAt ? `<div class="sub">Prenoto ${fmtD(it.fireAt)}${(it.fireTimes || []).slice(1).map(t => ` ${i18n.t('e alle')} ${fmtT(t)}`).join('')}</div>` : ''}
   ${it.state === 'watching' && (it.fireTimes || []).length > (it.round || 0) + 1 && new Date(it.fireTimes[(it.round || 0) + 1]) > new Date() ? `<div class="sub">${i18n.t('Nuovo tentativo alle')} ${fmtT(it.fireTimes[(it.round || 0) + 1])}</div>` : ''}
   ${it.lastMessage ? `<div class="sub">${esc(it.lastMessage)}</div>` : ''}
-  ${it.lastCheck && !['booked', 'expired', 'cancelled'].includes(it.state) ? `<div class="sub">Ultimo controllo ${fmtT(it.lastCheck)} · tentativi ${it.attempts}</div>` : ''}
+  ${it.lastCheck && !['booked', 'expired', 'cancelled', 'closed'].includes(it.state) ? `<div class="sub">Ultimo controllo ${fmtT(it.lastCheck)} · tentativi ${it.attempts}</div>` : ''}
   <div class="row" style="margin-top:6px">${actions}</div></div></div>`;
 
 /* ---------- prenotazioni ---------- */
@@ -202,8 +202,8 @@ async function classes() {
       if (d !== day) { day = d; html += `<div class="day">${d}</div><div class="grid">`; }
       const ended = new Date(c.end) < new Date();
       const bi = c.bookingInfo || {};
-      const status = ended ? '' : c.isParticipant ? '<span class="badge booked">Prenotata</span>' : c.isInWaitingList ? '<span class="badge waitingList">In lista d\'attesa</span>' : bi.bookingAvailable === false ? '<span class="badge">Non prenotabile online</span>' : c.opensOn && new Date(c.opensOn) > new Date() ? `<span class="badge pending">Apre ${fmtD(c.opensOn)}</span>` : c.availablePlaces <= 0 ? '<span class="badge watching">Piena · lista d\'attesa</span>' : `<span class="badge booked">${c.availablePlaces} liberi su ${c.maxParticipants}</span>`;
-      const actions = ended ? `<button class="small" data-who="${c.id}|${c.partitionDate}" title="Chi partecipa">👥 ${c.numberOfParticipants || 0}</button>` : (c.tracked ? `<span class="badge ${esc(c.tracked.state)}">${STATE[c.tracked.state]}</span>` : `<button class="small" data-add="${c.id}|${c.partitionDate}">Prenota questa</button><button class="small" data-addr="${c.id}|${c.partitionDate}">Ogni settimana</button>`) + `<button class="small" data-who="${c.id}|${c.partitionDate}" title="Chi partecipa">👥 ${c.numberOfParticipants || 0}</button>`;
+      const status = ended ? '' : c.closure ? `<span class="badge closed" title="${esc(c.closure.note || '')}">${i18n.t('Centro chiuso')}${c.closure.note ? ' · ' + esc(c.closure.note) : ''}</span>` : c.isParticipant ? '<span class="badge booked">Prenotata</span>' : c.isInWaitingList ? '<span class="badge waitingList">In lista d\'attesa</span>' : bi.bookingAvailable === false ? '<span class="badge">Non prenotabile online</span>' : c.opensOn && new Date(c.opensOn) > new Date() ? `<span class="badge pending">Apre ${fmtD(c.opensOn)}</span>` : c.availablePlaces <= 0 ? '<span class="badge watching">Piena · lista d\'attesa</span>' : `<span class="badge booked">${c.availablePlaces} liberi su ${c.maxParticipants}</span>`;
+      const actions = ended ? `<button class="small" data-who="${c.id}|${c.partitionDate}" title="Chi partecipa">👥 ${c.numberOfParticipants || 0}</button>` : (c.tracked ? (c.tracked.state === 'closed' && c.closure ? '' : `<span class="badge ${esc(c.tracked.state)}">${STATE[c.tracked.state]}</span>`) : `${c.closure ? '' : `<button class="small" data-add="${c.id}|${c.partitionDate}">Prenota questa</button>`}<button class="small" data-addr="${c.id}|${c.partitionDate}">Ogni settimana</button>`) + `<button class="small" data-who="${c.id}|${c.partitionDate}" title="Chi partecipa">👥 ${c.numberOfParticipants || 0}</button>`;
       html += `<div class="item${ended ? ' ended' : ''}" data-open="${c.id}|${c.partitionDate}" style="cursor:pointer" title="${i18n.t('Chi partecipa')}">${c.pictureUrl ? `<img src="${esc(c.pictureUrl)}" alt="">` : '<div style="width:56px"></div>'}<div class="body"><div class="title">${fmtT(c.start)}–${fmtT(c.end)} · ${esc(c.name)}${ended ? ` <span class="badge">${i18n.t('conclusa')}</span>` : ''}</div><div class="sub">${esc(c.assignedTo || '')}${c.room ? ' · ' + esc(c.room) : ''}</div><div class="row" style="margin-top:6px">${status} ${actions}</div></div></div>`;
       if (list[list.indexOf(c) + 1] && new Date(list[list.indexOf(c) + 1].start).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) !== d) html += '</div>';
     }
@@ -474,6 +474,7 @@ async function settings(scope) {
       <div><label>Lingua</label><select id="lang"><option value="it">Italiano</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select></div>
     </div><p class="mut">Valgono per questo browser.</p></div>
     ${me.user.isAdmin ? '<div class="card" id="seccard"><h2>Livello di sicurezza</h2><p class="mut">Calcolo in corso…</p></div>' : ''}
+    <div class="card" id="closecard"><h2>Chiusure del centro</h2><p class="mut">Caricamento…</p></div>
     <div class="card"><h2>Motore</h2>
     <p class="mut">${me.user.isAdmin ? `<label>Stai modificando</label><select id="scope"><option value="mine" ${scope === 'mine' ? 'selected' : ''}>Le mie impostazioni</option><option value="default" ${scope === 'default' ? 'selected' : ''}>Le impostazioni predefinite (per chi non ha le sue)</option></select>` : ''}
     ${me?.user?.isAdmin ? `<span class="row" style="gap:8px"><button type="button" class="small" id="tgtest">📨 ${i18n.t('Invia riepilogo su Telegram')}</button><span id="tgmsg" class="mut"></span></span><br>` : ''}
@@ -496,6 +497,7 @@ async function settings(scope) {
     <p><button class="small" id="tn">Invia notifica di prova ai miei dispositivi</button> <span id="tnm" class="mut"></span></p></div>`;
   i18n.bindPrefs();
   if ($('#seccard')) securityCard($('#seccard'));
+  closuresCard($('#closecard'));
   let rules = s.openRules.slice();
   if (!ro && rules.length === 1) rules.unshift({ pattern: '', daysBefore: 3, hour: 5, minute: 0 });   // riga d'esempio da completare
   let classNames = [];
@@ -548,6 +550,44 @@ async function securityCard(el) {
         <div class="d">${esc(i18n.t(c.dettaglio))}${c.rimedio ? `<br><b>${i18n.t('Cosa fare:')}</b> ${esc(i18n.t(c.rimedio))}` : ''}</div></details>`).join('')}`).join('')}
     <p class="mut" style="font-size:12px;margin-top:10px">${i18n.t('Calcolato')} ${fmtD(r.quando)} · ${i18n.t('versione')} ${esc(r.versione)} <button class="small" id="secrf">${i18n.t('Ricalcola')}</button></p>`;
   $('#secrf').onclick = () => securityCard(el);
+}
+
+/* ---------- chiusure del centro (0.2.16): niente tentativi di prenotazione in quei giorni ---------- */
+const CL_SRC = { manual: 'inserita a mano', holiday: 'festività nazionale', technogym: 'avviso del centro' };
+const fmtDayL = d => new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+async function closuresCard(el) {
+  if (!el) return;
+  let r;
+  try { r = await api('/closures'); } catch (e) { el.innerHTML = `<h2>${i18n.t('Chiusure del centro')}</h2><div class="msg err">${esc(e.message)}</div>`; return; }
+  const edit = r.canEdit;
+  const when = c => `${fmtDayL(c.from)}${c.to && c.to !== c.from ? ' → ' + fmtDayL(c.to) : ''}${c.startTime || c.endTime ? ` · ${esc(c.startTime || '00:00')}–${esc(c.endTime || '24:00')}` : ''}`;
+  const row = c => `<tr><td>${when(c)}</td><td>${esc(c.note || '—')}</td><td><span class="badge${c.source === 'holiday' ? '' : ' closed'}">${i18n.t(CL_SRC[c.source] || c.source)}</span></td><td>${c.affected || 0}</td>${edit ? `<td><button class="small${c.source === 'holiday' ? '' : ' danger'}" data-cdel="${esc(c.id)}">${c.source === 'holiday' ? i18n.t('Segna aperto') : i18n.t('Elimina')}</button></td>` : ''}</tr>`;
+  // le festività oltre i prossimi 60 giorni (senza lezioni ferme) stanno in un elenco richiudibile
+  const horizon = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
+  const near = r.closures.filter(c => c.source !== 'holiday' || c.from <= horizon || c.affected), later = r.closures.filter(c => !near.includes(c));
+  const today = new Date(); const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  el.innerHTML = `<h2>🚫 ${i18n.t('Chiusure del centro')}</h2>
+    <p class="mut">${i18n.t('Nei giorni di chiusura il gateway non prova a prenotare: le lezioni seguite restano ferme come «Centro chiuso» e ripartono da sole se la chiusura viene tolta. Le festività nazionali italiane sono chiuse in automatico; se il centro quel giorno apre, segnala aperta.')}</p>
+    ${r.closures.length ? `<table><tr><th>${i18n.t('Quando')}</th><th>${i18n.t('Motivo')}</th><th>${i18n.t('Origine')}</th><th>${i18n.t('Lezioni ferme')}</th>${edit ? '<th></th>' : ''}</tr>${near.map(row).join('')}</table>
+      ${later.length ? `<details style="margin-top:6px"><summary class="mut" style="cursor:pointer">${i18n.t('Altre festività nazionali')} (${later.length})</summary><table>${later.map(row).join('')}</table></details>` : ''}` : `<p class="mut">${i18n.t('Nessuna chiusura in programma.')}</p>`}
+    ${r.openHolidays && r.openHolidays.length ? `<p class="mut" style="margin-top:10px">${i18n.t('Festività in cui il centro è aperto:')} ${r.openHolidays.map(h => `${fmtDayL(h.date)} (${esc(h.name)})${edit ? ` <button class="small" data-creo="${esc(h.date)}">${i18n.t('Richiudi')}</button>` : ''}`).join(' · ')}</p>` : ''}
+    ${edit ? `<h2 style="margin-top:14px">${i18n.t('Aggiungi chiusura')}</h2><div class="grid">
+      <div><label>${i18n.t('Dal')}</label><input id="cl-f" type="date" min="${iso(today)}" value="${iso(today)}"></div>
+      <div><label>${i18n.t('Al (vuoto = un giorno)')}</label><input id="cl-t" type="date" min="${iso(today)}"></div>
+      <div><label>${i18n.t('Dalle (vuoto = tutto il giorno)')}</label><input id="cl-s" type="time"></div>
+      <div><label>${i18n.t('Alle')}</label><input id="cl-e" type="time"></div>
+      <div style="grid-column:span 2"><label>${i18n.t('Motivo')}</label><input id="cl-n" maxlength="120" placeholder="${i18n.t('es. Club chiuso per manutenzione')}"></div>
+    </div><div id="cl-m"></div><p><button class="primary" id="cl-add">${i18n.t('Aggiungi chiusura')}</button></p>` : `<p class="mut">${i18n.t('Le chiusure le cambia l\'amministratore.')}</p>`}`;
+  el.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => {
+    const hol = b.dataset.cdel.startsWith('holiday-');
+    if (!confirm(i18n.t(hol ? 'Segnare il centro aperto in questa festività? Il gateway tornerà a prenotare quel giorno.' : 'Togliere questa chiusura? Le lezioni ferme tornano in prenotazione.'))) return;
+    try { await api('/closures/' + encodeURIComponent(b.dataset.cdel), { method: 'DELETE' }); closuresCard(el); } catch (e) { alert(e.message); }
+  });
+  el.querySelectorAll('[data-creo]').forEach(b => b.onclick = async () => { try { await api('/closures', { method: 'POST', body: { from: b.dataset.creo } }); closuresCard(el); } catch (e) { alert(e.message); } });
+  if ($('#cl-add')) $('#cl-add').onclick = async () => {
+    try { await api('/closures', { method: 'POST', body: { from: $('#cl-f').value, to: $('#cl-t').value, startTime: $('#cl-s').value, endTime: $('#cl-e').value, note: $('#cl-n').value } }); closuresCard(el); }
+    catch (e) { msg($('#cl-m'), e.message); }
+  };
 }
 
 /* ---------- registro ---------- */

@@ -132,9 +132,20 @@ func (e *Engine) Run(ctx context.Context) {
 		}
 		wake := time.Now().Add(5 * time.Second)
 		var items []model.Item
-		e.Store.Read(func(st *model.State) { items = append(items, st.Items...) })
+		var closures []model.Closure
+		facility := map[string]string{} // profilo → centro
+		e.Store.Read(func(st *model.State) {
+			items = append(items, st.Items...)
+			closures = st.EffectiveClosures(time.Now(), mywellness.Rome) // inserite + festività nazionali
+			for _, p := range st.Profiles {
+				facility[p.ID] = p.FacilityID
+			}
+		})
 		now := time.Now()
 		for _, it := range items {
+			if e.applyClosure(it, closures, facility[it.ProfileID], now) {
+				continue
+			}
 			if it.State.Terminal() || it.State == model.StateFailed {
 				continue
 			}
@@ -208,6 +219,81 @@ func (e *Engine) Run(ctx context.Context) {
 		}
 	}
 	e.logf("warn", "", "motore fermato")
+}
+
+// closureCovering restituisce la chiusura del centro che copre la lezione, se c'è.
+func closureCovering(it model.Item, closures []model.Closure, facilityID string) (model.Closure, bool) {
+	local := it.Start.In(mywellness.Rome)
+	for _, c := range closures {
+		if c.Covers(facilityID, local) {
+			return c, true
+		}
+	}
+	return model.Closure{}, false
+}
+
+// closedMessage è il messaggio della lezione ferma per chiusura.
+func closedMessage(c model.Closure) string {
+	if c.Note != "" {
+		return "Centro chiuso: " + c.Note
+	}
+	return "Centro chiuso"
+}
+
+// applyClosure gestisce le chiusure del centro per un item. Restituisce true se l'item non va trattato oltre
+// in questo giro: è (o diventa) fermo per chiusura. Una lezione già prenotata resta com'è (la disdetta, se
+// serve, la decide il centro o l'utente); se la chiusura viene tolta, la lezione futura torna in attesa.
+func (e *Engine) applyClosure(it model.Item, closures []model.Closure, facilityID string, now time.Time) bool {
+	c, closed := closureCovering(it, closures, facilityID)
+	if it.State == model.StateClosed {
+		if !it.Start.After(now) { // lezione passata col centro chiuso: diventa scaduta in silenzio, col motivo
+			e.setItem(it.ID, func(x *model.Item) { x.State = model.StateExpired })
+			return true
+		}
+		if closed {
+			if closed && it.ClosureID != c.ID { // chiusura sostituita (es. modificata): aggiorna il riferimento
+				e.setItem(it.ID, func(x *model.Item) { x.ClosureID = c.ID; x.LastMessage = closedMessage(c) })
+			}
+			return true
+		}
+		e.setItem(it.ID, func(x *model.Item) {
+			x.State, x.ClosureID, x.Round, x.Attempts = model.StatePending, "", 0, 0
+			x.LastMessage = "Chiusura tolta: torno a seguirla"
+		})
+		delete(e.nextPoll, it.ID)
+		e.logf("info", it.ProfileID, "%s %s: chiusura del centro tolta, torno a seguirla", it.Name, fmtTime(it.Start))
+		return true
+	}
+	if !closed || it.State.Terminal() || !it.Start.After(now) {
+		return false
+	}
+	e.setItem(it.ID, func(x *model.Item) {
+		x.State, x.ClosureID = model.StateClosed, c.ID
+		x.LastMessage = closedMessage(c)
+	})
+	delete(e.nextPoll, it.ID)
+	e.logf("warn", it.ProfileID, "%s %s: %s, non provo a prenotare", it.Name, fmtTime(it.Start), strings.ToLower(closedMessage(c)[:1])+closedMessage(c)[1:])
+	e.notify(it.ProfileID, "Centro chiuso", fmt.Sprintf("%s %s: %s. Non provo a prenotarla.", it.Name, fmtTime(it.Start), strings.ToLower(closedMessage(c)[:1])+closedMessage(c)[1:]), false)
+	return true
+}
+
+// closureIn: come ClosureFor, dentro una lettura o modifica dello stato già in corso.
+func closureIn(st *model.State, profileID string, start time.Time) (model.Closure, bool) {
+	fac := ""
+	for _, p := range st.Profiles {
+		if p.ID == profileID {
+			fac = p.FacilityID
+		}
+	}
+	return st.ClosureAt(fac, start.In(mywellness.Rome))
+}
+
+// ClosureFor restituisce la chiusura che copre una lezione del profilo che inizia a start (per l'API).
+func (e *Engine) ClosureFor(profileID string, start time.Time) (model.Closure, bool) {
+	var c model.Closure
+	var ok bool
+	e.Store.Read(func(st *model.State) { c, ok = closureIn(st, profileID, start) })
+	return c, ok
 }
 
 // nextRound: il prossimo tentativo di apertura dopo quello già fatto (it.Round), se non è già passato da più
@@ -779,6 +865,8 @@ func (e *Engine) AddItem(ctx context.Context, profileID, classID string, partiti
 			it.State, it.LastMessage = model.StateBooked, "Già prenotata"
 		} else if ev.IsInWaitingList {
 			it.State = model.StateWaitingList
+		} else if c, closed := closureIn(st, profileID, it.Start); closed {
+			it.State, it.ClosureID, it.LastMessage = model.StateClosed, c.ID, closedMessage(c)
 		}
 		it.FireAt = fireAt(it, st.SettingsForProfile(profileID))
 		it.FireTimes = fireTimes(it, st.SettingsForProfile(profileID))
@@ -987,7 +1075,11 @@ func (e *Engine) limitReached(profileID string) (bool, int, int) {
 // attempt prova a prenotare un item.
 func (e *Engine) attempt(ctx context.Context, id, reason string) {
 	it, ok := e.item(id)
-	if !ok {
+	if !ok || it.State == model.StateClosed {
+		return
+	}
+	if c, closed := e.ClosureFor(it.ProfileID, it.Start); closed { // chiusura aggiunta un attimo fa
+		e.setItem(id, func(x *model.Item) { x.State, x.ClosureID, x.LastMessage = model.StateClosed, c.ID, closedMessage(c) })
 		return
 	}
 	// Una lezione con quota propria (es. Reformer: massimo 3) è soggetta SOLO a quella quota;

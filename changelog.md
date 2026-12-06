@@ -5,6 +5,38 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **v0.2.16: chiusure del centro, niente prenotazioni quando il centro è chiuso** (richieste «in gateway devi integrare le
+  chiusure del centro in modo che non provi a prenotare quando il centro è chiuso», «le chiusure le deve prendere dal
+  sito wellness di technogym» → scelta «Elenco ora, poi API», e «metti le festività nazionali italiane come chiusura del
+  centro in modo che non prenota»).
+  - **Perché**: il calendario pubblico mywellness elenca le lezioni anche nei giorni di chiusura (53 lezioni l'8/12, tutte
+    «prenotabili»): in produzione il gateway osservava una Group Reformer dell'8/12 con 17.144 controlli e avrebbe potuto
+    prenotare una lezione che non si fa, consumando la quota settimanale Reformer.
+  - **Modello** (`internal/model/model.go`, nuovo `holidays.go`): `Closure` (giorno o intervallo, fascia oraria
+    facoltativa, nota, centro, origine manual/holiday/technogym), `State.Closures` e `State.HolidayOpen`, stato
+    `closed` (non terminale), `Item.ClosureID`. Festività nazionali calcolate (Pasqua con l'algoritmo di Meeus):
+    1/1, 6/1, Pasqua e Pasquetta, 25/4, 1/5, 2/6, 15/8, 1/11, 8/12, 25/12, 26/12; niente patroni.
+    `EffectiveClosures` = chiusure inserite + festività da ieri a 400 giorni, tranne quelle segnate aperte.
+  - **Motore** (`internal/engine/engine.go`): a ogni giro, prima di tutto, una lezione seguita futura non prenotata in
+    un giorno chiuso diventa `closed` (log, notifica non prioritaria «Centro chiuso»), niente tentativi né osservazione;
+    torna `pending` se la chiusura viene tolta; passata la lezione diventa `expired` in silenzio col motivo. Le
+    prenotate non si toccano. Anche `attempt` e `AddItem` controllano la chiusura.
+  - **API** (`internal/server/closures.go`): `GET /closures` (tutti; con `affected` e `openHolidays`), `POST /closures`
+    e `DELETE /closures/{id}` (amministratori, anche dall'app; su `holiday-…` segna aperta la festività, POST con la sola
+    data la richiude). `closure: {id, note}` su lezioni e prenotazioni.
+  - **Web UI**: scheda «Chiusure del centro» in Impostazioni (elenco, Elimina / Segna aperto / Richiudi, modulo per
+    aggiungere; festività oltre 60 giorni in un elenco richiudibile), badge «Centro chiuso» in Lezioni e Prenotazioni,
+    traduzioni in 4 lingue. `scripts/mockui.py` con chiusure finte e le rotte nuove.
+  - **Difetto trovato nella prova in Docker e corretto**: lo store salva una struttura `persisted` con i campi elencati
+    a mano, quindi le chiusure non finivano su disco. Mancava anche `userSettings`: **dalla 0.1.17 le impostazioni
+    personali si perdevano a ogni riavvio** (in produzione `state.json` e i backup ne hanno 0). Aggiunti i tre campi e
+    `internal/store/persist_test.go` (ogni campo di `model.State` deve essere in `persisted`; giro di andata e ritorno),
+    che fallisce sul codice di prima e passa ora.
+  - Prove: `go test -race ./...`, `go vet`, `gofmt`; test nuovi in model (copertura, festività, Pasqua 2026/2027), engine
+    (ferma e riparte, festività, scaduta dopo la lezione), server (API con festività aperta e richiusa), store. Web UI
+    nel browser con mockui (aggiungi, duplicato festività 409, segna aperto, richiudi, elimina, badge, inglese). Docker
+    locale su config vuota, senza profili veri: API (201/409/400/401), chiusure, festività aperte e impostazioni
+    personali presenti dopo `docker restart`, CSP invariata, `app.js` nuovo servito.
 - **0.2.15 in produzione su Unraid** (commit `3507cf3`, tag `v0.2.15`, CI ok). Prima `state.json.bak-0.2.14-202612060932`
   e copia del template; tag `0.2.15` e `update_container`. All'avvio la conversione ha scritto `state.json.pre-0.2.15`
   e lo stato nuovo: 0 campi `token` in chiaro (erano 45: 41 dispositivi e 4 sessioni), 41 `tokenHash`, 4 `tokenEnc`, 4

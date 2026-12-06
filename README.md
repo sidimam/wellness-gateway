@@ -12,6 +12,7 @@ Why a server? iOS never runs an app at an exact time in the background, and the 
 - **Scheduler**: books at the opening time reported by the club for each class (`bookingOpensOn`), with a configurable lead (ms) and a burst of retries after opening. Per-class **opening rules** (text contained in the class name → days before + time, `*` for everything else) are used when the club reports nothing or when you turn "follow the club" off.
 - **Watching**: when a class is full the gateway joins the waiting list and polls the schedule every N seconds (tighter in the last useful hours before the 2-hour cancellation deadline). As soon as `availablePlaces > 0` it calls `Book`.
 - **Recurrences**: "every Tuesday at 17:30" rules attach new occurrences as they appear in the schedule.
+- **Club closures** (since v0.2.16): on closure days the gateway makes no booking attempts. Italian national holidays are closed automatically (Easter included; mark a holiday open if the club opens), other closures are added in Settings (one day or a range, optionally a time window, with a reason). Tracked classes on those days become *closed* and resume by themselves if the closure is removed.
 - **People**: participants of your classes (nickname, picture, how often seen), classmates and the club MOVEs leaderboard, stored in a SQLite database on the NAS; shown in the web UI and in the app.
 - **Several clubs** per mywellness account (one profile per club, same credentials).
 - **Watching**: free places read from the public schedule every 15 s and every 3 s in the last 4 hours (configurable), booked immediately with quick retries; account-safe because the reads are anonymous.
@@ -70,6 +71,7 @@ All endpoints are under `/api/v1`, JSON, `Authorization: Bearer <device token>`.
 | GET | `/items[?profile=]` · POST `/items` `{profileId,classId,partitionDate,recurring}` · DELETE `/items/{id}[?rule=1]` · POST `/items/{id}/retry` | Tracked classes |
 | GET/PUT | `/settings` · GET `/log` · GET `/status` | Engine |
 | GET | `/security` | Security level (admins): score, areas, checks with details and remedies |
+| GET · POST · DELETE | `/closures` · `/closures/{id}` | Club closures (everyone reads, admins change; national holidays included) |
 | GET/POST/DELETE | `/users…` · GET/DELETE `/devices…` | Admin |
 | GET | `/healthz` | No auth |
 

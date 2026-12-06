@@ -182,6 +182,9 @@ const (
 	StateFailed      WatchState = "failed"
 	StateExpired     WatchState = "expired"
 	StateCancelled   WatchState = "cancelled" // disdetta dall'app ufficiale/web mywellness o dal gateway
+	// StateClosed: il centro è chiuso quel giorno (vedi Closure). Niente tentativi; se la chiusura viene tolta
+	// la lezione torna in attesa. Non è finale, così togliere la regola ricorrente la cancella come le altre.
+	StateClosed WatchState = "closed"
 )
 
 // Terminal indica se lo stato è finale.
@@ -215,6 +218,7 @@ type Item struct {
 	MaxPlaces     *int        `json:"maxParticipants,omitempty"`
 	CreatedBy     string      `json:"createdBy"`
 	CreatedAt     time.Time   `json:"createdAt"`
+	ClosureID     string      `json:"closureId,omitempty"` // chiusura del centro che ferma questa lezione (stato closed)
 }
 
 // RuleKey identifica la ricorrenza settimanale (nome|giorno|ora).
@@ -239,7 +243,62 @@ type State struct {
 	Items        []Item              `json:"items"`
 	Settings     Settings            `json:"settings"`               // impostazioni predefinite (le modifica l'amministratore)
 	UserSettings map[string]Settings `json:"userSettings,omitempty"` // impostazioni personali per utente del gateway (ID utente → impostazioni)
+	Closures     []Closure           `json:"closures,omitempty"`     // giorni di chiusura del centro (0.2.16)
+	HolidayOpen  []string            `json:"holidayOpen,omitempty"`  // festività nazionali in cui il centro è aperto (AAAA-MM-GG)
 	Log          []LogLine           `json:"log"`
+}
+
+// Closure è un giorno (o un periodo) in cui il centro è chiuso: il motore non prova a prenotare le lezioni che
+// cadono lì, anche se il calendario di mywellness le mostra prenotabili (succede: l'8/12/2026 ne elencava 53).
+type Closure struct {
+	ID         string    `json:"id"`
+	From       string    `json:"from"`                 // primo giorno, YYYY-MM-DD
+	To         string    `json:"to,omitempty"`         // ultimo giorno incluso (vuoto = solo From)
+	StartTime  string    `json:"startTime,omitempty"`  // HH:MM: chiuso da quest'ora (vuoto = da inizio giornata)
+	EndTime    string    `json:"endTime,omitempty"`    // HH:MM: chiuso fino a quest'ora esclusa (vuoto = fino a fine giornata)
+	Note       string    `json:"note,omitempty"`       // es. «Immacolata Concezione»
+	FacilityID string    `json:"facilityId,omitempty"` // vuoto = tutti i centri
+	Source     string    `json:"source,omitempty"`     // manual | holiday | technogym
+	CreatedBy  string    `json:"createdBy,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+// LastDay è l'ultimo giorno della chiusura (YYYY-MM-DD).
+func (c Closure) LastDay() string {
+	if c.To != "" {
+		return c.To
+	}
+	return c.From
+}
+
+// Covers dice se la chiusura copre una lezione del centro facilityID che inizia a local (ora del centro).
+func (c Closure) Covers(facilityID string, local time.Time) bool {
+	if c.FacilityID != "" && facilityID != "" && c.FacilityID != facilityID {
+		return false
+	}
+	day := local.Format("2006-01-02")
+	if day < c.From || day > c.LastDay() {
+		return false
+	}
+	hm := local.Format("15:04")
+	if c.StartTime != "" && hm < c.StartTime {
+		return false
+	}
+	if c.EndTime != "" && hm >= c.EndTime {
+		return false
+	}
+	return true
+}
+
+// ClosureAt restituisce la chiusura (inserita o festività) che copre una lezione del centro facilityID che
+// inizia a local, se c'è.
+func (st *State) ClosureAt(facilityID string, local time.Time) (Closure, bool) {
+	for _, c := range st.EffectiveClosures(time.Now(), local.Location()) {
+		if c.Covers(facilityID, local) {
+			return c, true
+		}
+	}
+	return Closure{}, false
 }
 
 // SettingsForUser restituisce le impostazioni personali dell'utente, o quelle predefinite se non ne ha.
