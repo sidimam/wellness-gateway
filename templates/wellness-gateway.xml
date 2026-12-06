@@ -21,7 +21,10 @@
   <DonateLink/>
   <Beta>False</Beta>
   <Date>2026-12-06</Date>
-  <Changes>### 2026-12-06 (v0.2.17)
+  <Changes>### 2026-12-06 (v0.2.18)
+- Image and CI only, same code as v0.2.17: built with Go 1.27, SQLite driver modernc.org/sqlite 1.62.0 (SQLite 3.54.1), GitHub Actions on their Node 24 major versions.
+
+### 2026-12-06 (v0.2.17)
 - Image only, same code as v0.2.16: images are published only after a Trivy scan with no fixable HIGH/CRITICAL vulnerability and rebuilt every Sunday (X.Y.Z and latest republished, X.Y.Z-rYYYYMMDD added to roll back).
 
 ### 2026-12-06 (v0.2.16)

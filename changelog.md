@@ -5,6 +5,44 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **v0.2.18: Go 1.27, driver SQLite 1.62.0 e action alla nuova major** (PR di Dependabot #2–#7 valutate e riportate a
+  mano, mai unite). Nessun cambio al codice Go.
+  - **#2 `golang` 1.26-alpine → 1.27-alpine** (stadio di build, oggi 1.27.4): presa. La 1.27.4 è la quarta correzione
+    di una versione uscita ad agosto; la 1.26 resta supportata solo fino all'uscita della 1.28 (febbraio 2027), quindi
+    il passaggio andava fatto comunque, e l'immagine cambia già per sqlite. `go.mod` resta `go 1.26.0`, così i default
+    GODEBUG restano quelli della 1.26. Dalle note della 1.27 niente tocca il gateway in modo delicato. In HTTP/1
+    `Response.Body` ora si svuota alla chiusura. Sono stati tolti GODEBUG TLS vecchi, che qui non si usano. gofmt corregge
+    l'allineamento e vet controlla `%w` sui puntatori: con la 1.27 nessun file cambia e vet è pulito. Il job `test` passa a
+    `go-version: "1.27"`, così prova lo stesso compilatore dell'immagine.
+  - **#4 `modernc.org/sqlite` 1.60.1 → 1.62.0** (gruppo go-minor-patch): presa. Arrivano anche libc 1.80.1, quella
+    fissata dal driver, x/sys 0.49.0, go-humanize 1.1.0 e go-strftime 1.1.0. Porta SQLite 3.54.1 (dalla 1.61.0). Le
+    attese di lock (`busy_timeout`, `Commit`, `Rows`) ora si fermano quando finisce il context. La 1.61.0 ripianificava
+    le istruzioni preparate a ogni esecuzione; la 1.61.1 lo ha corretto. Il gateway usa SQLite solo per `people.db` (WAL,
+    `busy_timeout`, `foreign_keys`). `go get` + `go mod tidy` danno `go.mod` e `go.sum` identici alla PR.
+  - **#3 checkout 4.4.0 → 7.0.1, #6 setup-go 5.6.0 → 7.1.0, #5 setup-buildx 3.12.0 → 4.4.1, #7 build-push 6.19.2 →
+    7.4.0**: prese. Il cambio comune è Node 24 come runtime, ma i runner di GitHub forzano già Node 24 su queste action:
+    la run `47636620319` di `main` dava «Node.js 20 is deprecated … forced to run on Node.js 24». Il resto non tocca il
+    workflow:
+    - checkout v6 salva le credenziali in un file a parte; v7 blocca il checkout delle PR da fork con
+      `pull_request_target` o `workflow_run` (qui c'è solo `pull_request`);
+    - setup-go v6 cambia la gestione della toolchain e la chiave della cache;
+    - setup-buildx v4 toglie gli input `config`, `config-inline` e `install`, che qui non si usano;
+    - build-push v7 toglie `DOCKER_BUILD_NO_SUMMARY` e `DOCKER_BUILD_EXPORT_RETENTION_DAYS`, che qui non si usano, e lascia
+      gli input come prima (`load`, `platforms`, `cache-to`/`cache-from type=gha`, `no-cache`, `pull`).
+
+    Ogni PR aveva già la CI verde: build amd64 e arm64 con `load: true` e `cache-to type=gha`, Trivy. Prese insieme alla
+    release perché il percorso di pubblicazione (login, push multi-arch dalla cache gha) sulle PR non gira. Così la prima
+    prova vera è la run del tag `v0.2.18`, seguita a mano, e non la ricostruzione della domenica. SHA verificate con
+    `gh api`: tag leggeri, nessun tag annotato.
+  - Restano a v3 setup-qemu e login, anche loro su Node 20 forzato a 24. Esistono la v4.4.0 e la v4.8.0, ma Dependabot
+    non le ha ancora proposte.
+  - **Prove** (Go 1.27.4 sul Mac): `gofmt -l` vuoto, `go vet` ok, `go test -race ./...` ok (8 pacchetti). Poi
+    `docker build --no-cache --pull` arm64 e container con config vuota e le opzioni del template (`no-new-privileges`,
+    `--cap-drop ALL` + CHOWN/SETUID/SETGID, `--memory=256m`). Esito: `healthy` in 8 s, `/healthz` con la versione,
+    `/api/v1/closures` 401, Alpine 3.24.4 senza pacchetti indietro, `people.db` creato in WAL. `go version -m` sul
+    binario dell'immagine dà `go1.27.4`, `modernc.org/sqlite v1.62.0` e `libc v1.80.1`.
+  - **File**: `Dockerfile`, `.github/workflows/docker.yml`, `go.mod`, `go.sum`, `templates/wellness-gateway.xml`
+    (Changes), `wiki/Changelog.md`, `changelog.md`.
 - **0.2.17 in produzione su Unraid** (tag `v0.2.17` su `8751049`). Run del tag `47635928898`: test ok, amd64 e arm64
   scansionate, push di `0.2.17` e `latest` (digest `188ff977…`) tutto dalla cache delle build scansionate. Giro
   settimanale provato a mano (`workflow_dispatch`, run `47636210667`): test saltati, checkout di `v0.2.17`, build senza

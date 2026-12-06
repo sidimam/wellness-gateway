@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.18 (2026-12-06)
+Image and CI only, no change to the gateway code (Dependabot pull requests #2–#7, ported by hand).
+- **Go 1.27** (1.27.4) builds the binary; the CI tests run on Go 1.27 too. `go.mod` stays at `go 1.26.0`, so the GODEBUG defaults do not change.
+- **SQLite driver `modernc.org/sqlite` 1.62.0** (SQLite 3.54.1, `modernc.org/libc` 1.80.1). It is used only for `people.db`. Waits for a lock now stop when the request's context ends.
+- **GitHub Actions on their Node 24 major versions**: checkout 7.0.1, setup-go 7.1.0, setup-buildx 4.4.1, build-push 7.4.0, still pinned by SHA. The runners already forced them onto Node 24. None of the removed inputs was used.
+
 ## v0.2.17 (2026-12-06)
 Image and CI only, no change to the gateway code.
 - **Trivy before every push**: images are built without cache for `linux/amd64` and `linux/arm64` and published only if Trivy finds no fixable HIGH/CRITICAL vulnerability. Pull requests and `main` are built and scanned, never pushed.
