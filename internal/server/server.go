@@ -1771,7 +1771,11 @@ func (s *Server) peopleLeaderboard(w http.ResponseWriter, r *http.Request, p pri
 		return
 	}
 	periods, _ := s.Engine.People.Periods(r.Context(), f, trend)
-	writeJSON(w, 200, map[string]any{"facilityId": f, "trend": trend, "period": period, "periods": periods, "entries": rows})
+	out := map[string]any{"facilityId": f, "trend": trend, "period": period, "periods": periods, "entries": rows, "lastRead": nil}
+	if lr, ok := s.Engine.LastLeaderboardRead(f, trend); ok {
+		out["lastRead"] = lr // esito dell'ultima lettura oraria (dall'avvio del gateway)
+	}
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) peopleStats(w http.ResponseWriter, r *http.Request, p principal) {

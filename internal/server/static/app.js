@@ -330,6 +330,17 @@ async function drawMember(id) {
     dlg.querySelectorAll('[data-class]').forEach(tr => tr.onclick = () => { const [cid, pd] = tr.dataset.class.split('|'); const a = r.attendance.find(x => x.classId === cid && String(x.partitionDate) === pd); navPush(() => drawParticipants(currentProfile, { id: cid, partitionDate: +pd, name: a.name, start: a.start, room: a.room, assignedTo: a.trainer })); });
   } catch (e) { dlg.innerHTML = `<div class="dlg"><p class="msg err">${esc(e.message)}</p><button type="button" class="small" id="zclose">Chiudi</button></div>`; dlg.querySelector('#zclose').onclick = () => dlg.close(); }
 }
+// Classifica vuota: dice cosa è successo davvero all'ultima lettura oraria. Per Wellness Town il servizio pubblico delle
+// classifiche mywellness risponde vuoto dalla 0.2.1; la «Classifica settimanale» dell'app Technogym arriva da un altro servizio.
+function lbEmpty(trend, lr) {
+  const which = i18n.t(trend === 'month' ? 'Classifica mensile' : 'Classifica settimanale');
+  const at = lr && lr.at ? new Date(lr.at).toLocaleTimeString(i18n.lang, { hour: '2-digit', minute: '2-digit' }) : '';
+  let msg;
+  if (!lr) msg = i18n.t('non ancora letta: la prima lettura parte poco dopo l\'avvio del gateway, poi ogni ora (serve un login mywellness riuscito).');
+  else if (lr.error) msg = `${i18n.t('lettura delle')} ${at} ${i18n.t('non riuscita')}: ${esc(lr.error)}`;
+  else msg = `${i18n.t('alle')} ${at} ${i18n.t('mywellness ha risposto con una classifica vuota per questo centro. Il servizio pubblico delle classifiche non pubblica i MOVEs di questo centro; quella dell\'app Technogym arriva da un servizio diverso, non ancora collegato al gateway. Il gateway riprova ogni ora.')}`;
+  return `<p class="mut" style="max-width:640px;text-align:center"><b>${which}</b>: ${msg}</p>`;
+}
 async function peopleView() {
   if (!profiles.length) return dashboard();
   const myView = viewId;
@@ -344,9 +355,11 @@ async function peopleView() {
       const r = await api(`/people/leaderboard?facility=${encodeURIComponent(fac)}&trend=${trend}${period ? '&period=' + encodeURIComponent(period) : ''}`);
       if (!stillHere(myView)) return;
       period = r.period;
-      $('#pperiod').innerHTML = r.periods.map(p => `<option value="${esc(p)}" ${p === r.period ? 'selected' : ''}>${esc(p)}</option>`).join('') || `<option value="">—</option>`;
+      // senza periodi salvati il selettore del periodo non serve (prima mostrava «—» e sembrava rotto)
+      $('#pperiod').innerHTML = r.periods.map(p => `<option value="${esc(p)}" ${p === r.period ? 'selected' : ''}>${esc(p)}</option>`).join('');
+      $('#pperiod').hidden = !r.periods.length;
       const top = r.entries.slice(0, 3), rest = r.entries.slice(3);
-      $('#podium').innerHTML = top.length ? top.map(e => `<div style="text-align:center;cursor:${e.memberId ? 'pointer' : 'default'}" ${e.memberId ? `data-member="${esc(e.memberId)}"` : ''}><div class="mut">${e.position}</div>${avatar({ thumbUrl: e.pictureUrl }, e.nickName, e.position === 1 ? 88 : 72)}<div><b>${esc(e.nickName)}</b></div><div style="font-size:22px;font-weight:700">${e.moves}</div></div>`).join('') : `<p class="mut">${i18n.t('Nessuna classifica salvata ancora: il gateway la legge ogni ora (serve almeno un login mywellness riuscito).')}</p>`;
+      $('#podium').innerHTML = top.length ? top.map(e => `<div style="text-align:center;cursor:${e.memberId ? 'pointer' : 'default'}" ${e.memberId ? `data-member="${esc(e.memberId)}"` : ''}><div class="mut">${e.position}</div>${avatar({ thumbUrl: e.pictureUrl }, e.nickName, e.position === 1 ? 88 : 72)}<div><b>${esc(e.nickName)}</b></div><div style="font-size:22px;font-weight:700">${e.moves}</div></div>`).join('') : lbEmpty(trend, r.lastRead);
       $('#lb').innerHTML = rest.length ? `<table>${rest.map(e => `<tr ${e.memberId ? `data-member="${esc(e.memberId)}" style="cursor:pointer"` : ''}><td style="width:40px">${e.position}</td><td class="row" style="gap:8px">${avatar({ thumbUrl: e.pictureUrl }, e.nickName, 28)}${esc(e.nickName)}</td><td style="text-align:right"><b>${e.moves}</b> MOVEs</td></tr>`).join('')}</table>` : '';
       bindMemberCards(main);
     } catch (e) { if (stillHere(myView)) $('#lb').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }

@@ -38,11 +38,12 @@ type Engine struct {
 	dayCache     map[string]calendar  // per profilo|giorno: ultima lettura dell'osservazione (condivisa tra le lezioni del giorno)
 	sessOK       map[string]time.Time // per profilo: ultima verifica positiva della sessione (GetLoginStatus)
 	nextPoll     map[string]time.Time
-	probes       map[string]calendar  // per struttura|giorno: ultima lettura PUBBLICA (senza token) dell'osservazione
-	lastAuth     map[string]time.Time // per item: ultima lettura autenticata durante l'osservazione
-	lastWarn     map[string]time.Time // per item: ultimo avviso di rete nel registro
-	peopleAt     map[string]time.Time // per lezione: ultima lettura dei partecipanti
-	limitBlocked map[string]bool      // per item: bloccato da un limite (settimanale), niente ritmo accelerato
+	probes       map[string]calendar        // per struttura|giorno: ultima lettura PUBBLICA (senza token) dell'osservazione
+	lastAuth     map[string]time.Time       // per item: ultima lettura autenticata durante l'osservazione
+	lastWarn     map[string]time.Time       // per item: ultimo avviso di rete nel registro
+	peopleAt     map[string]time.Time       // per lezione: ultima lettura dei partecipanti
+	limitBlocked map[string]bool            // per item: bloccato da un limite (settimanale), niente ritmo accelerato
+	lbRead       map[string]LeaderboardRead // per centro|trend: esito dell'ultima lettura della classifica MOVEs
 	lastFull     time.Time
 	wake         chan struct{}
 	NextWake     time.Time
@@ -56,7 +57,7 @@ type calendar struct {
 
 // New crea il motore.
 func New(st *store.Store, push *apns.Client) *Engine {
-	return &Engine{Store: st, MW: mywellness.New(), Push: push, calendars: map[string]calendar{}, dayCache: map[string]calendar{}, sessOK: map[string]time.Time{}, nextPoll: map[string]time.Time{}, probes: map[string]calendar{}, lastAuth: map[string]time.Time{}, lastWarn: map[string]time.Time{}, peopleAt: map[string]time.Time{}, limitBlocked: map[string]bool{}, wake: make(chan struct{}, 1), Started: time.Now()}
+	return &Engine{Store: st, MW: mywellness.New(), Push: push, calendars: map[string]calendar{}, dayCache: map[string]calendar{}, sessOK: map[string]time.Time{}, nextPoll: map[string]time.Time{}, probes: map[string]calendar{}, lastAuth: map[string]time.Time{}, lastWarn: map[string]time.Time{}, peopleAt: map[string]time.Time{}, limitBlocked: map[string]bool{}, lbRead: map[string]LeaderboardRead{}, wake: make(chan struct{}, 1), Started: time.Now()}
 }
 
 // Kick sveglia il loop (dopo modifiche da API).
@@ -1674,6 +1675,33 @@ func (e *Engine) backfillNames(ctx context.Context) {
 	}
 }
 
+// LeaderboardRead è l'esito dell'ultima lettura della classifica MOVEs di un centro (solo in memoria): la web UI lo mostra
+// quando non c'è niente di salvato, per distinguere «mai letta» da «letta, ma mywellness risponde vuota» (Wellness Town
+// dalla 0.2.1) e da «lettura fallita».
+type LeaderboardRead struct {
+	At      time.Time `json:"at"`
+	Entries int       `json:"entries"`         // righe ricevute (il massimo tra periodo corrente e precedente)
+	Error   string    `json:"error,omitempty"` // solo se nessuna delle letture è riuscita
+}
+
+// SetLeaderboardRead annota l'esito di una lettura della classifica (lo usa collectLeaderboards; esportata per i test).
+func (e *Engine) SetLeaderboardRead(facilityID, trend string, r LeaderboardRead) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.lbRead == nil {
+		e.lbRead = map[string]LeaderboardRead{}
+	}
+	e.lbRead[facilityID+"|"+trend] = r
+}
+
+// LastLeaderboardRead: esito dell'ultima lettura della classifica di un centro per trend ("week" o "month").
+func (e *Engine) LastLeaderboardRead(facilityID, trend string) (LeaderboardRead, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	r, ok := e.lbRead[facilityID+"|"+trend]
+	return r, ok
+}
+
 // collectLeaderboards legge la classifica MOVEs (settimana e mese) di ogni centro con la sessione di un profilo.
 // mywellness vuole la data come intero yyyymmdd: si provano oggi, il lunedì della settimana e il primo del mese.
 func (e *Engine) collectLeaderboards(ctx context.Context) {
@@ -1692,6 +1720,9 @@ func (e *Engine) collectLeaderboards(ctx context.Context) {
 	for fid, pid := range byFacility {
 		sess, err := e.ensureSession(ctx, pid)
 		if err != nil {
+			for _, t := range []string{"week", "month"} {
+				e.SetLeaderboardRead(fid, t, LeaderboardRead{At: time.Now(), Error: "nessuna sessione mywellness: " + err.Error()})
+			}
 			continue
 		}
 		// Formati del widget ufficiale: settimana = lunedì ISO come yyyymmdd, mese = yyyymm. Si leggono il
@@ -1710,15 +1741,32 @@ func (e *Engine) collectLeaderboards(ctx context.Context) {
 			{"month", ym(first), first.Format("2006-01")},
 			{"month", ym(prevMonth), prevMonth.Format("2006-01")},
 		}
+		res := map[string]*LeaderboardRead{}
 		for _, w := range wants {
+			r := res[w.trend]
+			if r == nil {
+				r = &LeaderboardRead{}
+				res[w.trend] = r
+			}
 			entries, err := e.MW.Leaderboard(ctx, sess, fid, w.trend, w.date)
 			if err != nil {
 				e.logf("warn", pid, "classifica %s %s: %v", w.trend, w.period, err)
+				if r.At.IsZero() {
+					r.Error = err.Error()
+				}
 				continue
 			}
+			r.At, r.Error = time.Now(), ""
+			r.Entries = max(r.Entries, len(entries))
 			if len(entries) > 0 {
 				_ = e.People.RecordLeaderboard(ctx, fid, w.trend, w.period, entries)
 			}
+		}
+		for t, r := range res {
+			if r.At.IsZero() {
+				r.At = time.Now()
+			}
+			e.SetLeaderboardRead(fid, t, *r)
 		}
 	}
 }

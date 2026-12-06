@@ -5,6 +5,29 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **Classifica MOVEs: la pagina Persone dice com'è andata l'ultima lettura** (non ancora rilasciata). Simone: «la
+  classifica moves settimanali/mensili non cambia».
+  - **Causa.** In produzione la tabella `leaderboard` di `people.db` è vuota: il servizio pubblico
+    `leaderboards.mywellness.com` risponde `{"leaderboard":[]}` per Wellness Town (settimana e mese, correnti e
+    precedenti, verificato anche oggi con `curl`), come già annotato nella v0.2.1. La «Classifica settimanale» dell'app
+    Technogym viene da un altro servizio, ancora da identificare (non è documentato pubblicamente: servirebbe una cattura
+    del traffico dell'app). La pagina però diceva «Nessuna classifica salvata ancora: il gateway la legge ogni ora» per
+    entrambi i periodi, con un selettore del periodo vuoto («—»): sembrava rotta e non cambiava passando da settimanale a mensile.
+  - **Correzione.** Il motore annota in memoria l'esito dell'ultima lettura per centro e periodo (`LeaderboardRead`:
+    ora, righe ricevute, errore se nessuna lettura è riuscita, anche «nessuna sessione mywellness», prima taciuta);
+    `GET /people/leaderboard` lo restituisce come `lastRead`. Quando non c'è niente di salvato la pagina scrive
+    «Classifica settimanale/mensile» e cosa è successo: non ancora letta, letta alle HH:MM ma vuota (con la spiegazione
+    del servizio pubblico) oppure lettura non riuscita con l'errore. Il selettore del periodo compare solo se ci sono periodi salvati.
+  - **File.** `internal/engine/engine.go`, `internal/server/server.go`, `internal/server/static/{app.js,i18n.js}`
+    (traduzioni nuove, tolta quella del vecchio messaggio), nuovo `internal/server/leaderboard_test.go`,
+    `wiki/API-Reference.md` (campo `lastRead`).
+  - **Prove.** `gofmt`, `go vet`, `go test ./...` verdi (nuovo `TestLeaderboardLastRead`: mai letta → `null`, vuota,
+    errore, centro sconosciuto). Mock `scripts/mockui.py 8611` (non modificato) con `lastRead` iniettato nella scheda di
+    prova: i tre messaggi, il passaggio settimanale ↔ mensile che cambia il testo, classifica con dati (podio, righe e
+    selettore con i due periodi), 375 px senza scorrimento orizzontale, nessun errore in console.
+  - **Livello di sicurezza** (stessa segnalazione: «manca ancora in impostazioni la security posture»): nessuna modifica.
+    La card è riservata agli amministratori (API 403 per gli altri, come nell'app) e in produzione l'unico amministratore
+    è l'utente `admin`; Simone entra come `sdimambro` o `dmanieri`. Come farla vedere lo decide Simone.
 - **0.2.19 in produzione su Unraid** (tag annotato `v0.2.19` su `8062d51`). Codice in `a8844bf`, template e changelog in
   `8062d51`; questa voce nel commit successivo.
   - **Prova prima del push.** Immagine costruita in locale con Docker Desktop (`VERSION=v0.2.19-local`) e avviata con le
