@@ -13,7 +13,8 @@ Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del comm
   template e `update_container`: healthy, «APNs attivo … production=true», «Telegram attivo», `/healthz` `v0.2.17` anche
   dal dominio pubblico, `no-new-privileges`, `CapDrop ALL`, 256 MiB, Alpine 3.24.4 con nessun pacchetto indietro; la
   lezione dell'8/12 resta `closed`. Attivati gli avvisi di Dependabot del repo (`PUT /vulnerability-alerts` → 204,
-  0 avvisi). Wiki: pagina Changelog con la v0.2.17.
+  0 avvisi). Wiki: pagina Changelog con la v0.2.17. Template `templates/wellness-gateway.xml`: voce v0.2.17 in «Changes»
+  (copiato anche nel kit con il template di produzione e lo stato del 6/12 dopo l'aggiornamento).
 - **v0.2.17: solo immagine e CI** (nessun cambio al codice Go). Serve perché la ricostruzione settimanale riparte
   dall'ultimo tag: con la 0.2.16 rifarebbe un Dockerfile senza `apk upgrade`. README («Images are built…»), wiki
   Operations (aggiornamento con tag numerico al posto del vecchio «the template pins `:latest`», nuova sezione «Images and

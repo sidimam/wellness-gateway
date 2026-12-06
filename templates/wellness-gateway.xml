@@ -21,7 +21,10 @@
   <DonateLink/>
   <Beta>False</Beta>
   <Date>2026-12-06</Date>
-  <Changes>### 2026-12-06 (v0.2.16)
+  <Changes>### 2026-12-06 (v0.2.17)
+- Image only, same code as v0.2.16: images are published only after a Trivy scan with no fixable HIGH/CRITICAL vulnerability and rebuilt every Sunday (X.Y.Z and latest republished, X.Y.Z-rYYYYMMDD added to roll back).
+
+### 2026-12-06 (v0.2.16)
 - Club closures: no booking attempts on closure days. Italian national holidays are closed automatically (mark one open if the club opens); other closures are added in Settings. Tracked classes on those days become "closed" and resume if the closure is removed. Fix: personal settings are now saved and survive restarts.
 
 ### 2026-12-06 (v0.2.15)
