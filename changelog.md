@@ -5,6 +5,11 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **0.2.15 in produzione su Unraid** (commit `3507cf3`, tag `v0.2.15`, CI ok). Prima `state.json.bak-0.2.14-202612060932`
+  e copia del template; tag `0.2.15` e `update_container`. All'avvio la conversione ha scritto `state.json.pre-0.2.15`
+  e lo stato nuovo: 0 campi `token` in chiaro (erano 45: 41 dispositivi e 4 sessioni), 41 `tokenHash`, 4 `tokenEnc`, 4
+  password `v2:`. Healthy, «APNs attivo», «Telegram attivo», `/healthz` `v0.2.15`. Le righe «Group Reformer: Failed»
+  dopo il riavvio c'erano già prima (742 nel backup della 0.2.13: lezione in osservazione con 16.950 tentativi).
 - **v0.2.15: credenziali più protette a riposo (audit M4)** (stesso piano approvato: «M4, la parte utile»).
   - **Token dei dispositivi**: in `state.json` resta solo lo SHA-256 (`tokenHash`); il Bearer si cerca per impronta con
     confronto a tempo costante. Migrazione automatica all'avvio: i dispositivi restano collegati.
