@@ -5,6 +5,16 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **v0.2.17: solo immagine e CI** (nessun cambio al codice Go). Serve perché la ricostruzione settimanale riparte
+  dall'ultimo tag: con la 0.2.16 rifarebbe un Dockerfile senza `apk upgrade`. README («Images are built…»), wiki
+  Operations (aggiornamento con tag numerico al posto del vecchio «the template pins `:latest`», nuova sezione «Images and
+  CI») e Security, copiate anche nel clone della wiki.
+  Prove della pipeline su GitHub: run `47635570912` su `main` (`8639bfc`) → test ok, build amd64 e arm64 senza cache,
+  Trivy pulito su entrambe, nessun push; PR di prova #1 con base `alpine:3.18.0` senza `apk upgrade` → Trivy ferma il
+  job (amd64: 9 vulnerabilità, 6 HIGH e 3 CRITICAL), login e pubblicazione saltati; PR chiusa senza unire e ramo
+  cancellato. Dependabot ha aperto subito le PR #2–#7: `golang` 1.27-alpine, `modernc.org/sqlite` 1.62.0 (gruppo
+  go-minor-patch), checkout 7.0.1, setup-go 7.1.0, setup-buildx 4.4.1, build-push 7.4.0 (le action a una nuova major:
+  da valutare, mai unite così).
 - **Pipeline come negli altri container** (piano dell'audit `RepoCasa/docs/sicurezza/sessioni/wellness.md`, passo 4,
   approvato da Simone con «ok parti»; schema comune della sessione «Smart Home», già usato da Raccoglitore il 5/12).
   - **Trivy prima del push** (`.github/workflows/docker.yml`): l'immagine si costruisce in locale per amd64 e per arm64,

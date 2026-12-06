@@ -87,7 +87,10 @@ CONFIG_DIR=/tmp/wg LISTEN_ADDR=:8585 go run ./cmd/wellness-gateway
 docker build --build-arg VERSION=dev -t wellness-gateway:dev .
 ```
 
-Images are built by GitHub Actions for `linux/amd64` and `linux/arm64` and pushed to `ghcr.io/sidimam/wellness-gateway` (`latest` from `main`, `X.Y.Z` from tags).
+Images are built by GitHub Actions for `linux/amd64` and `linux/arm64` and pushed to `ghcr.io/sidimam/wellness-gateway` only if
+Trivy finds no fixable HIGH/CRITICAL vulnerability: `X.Y.Z` and `latest` from a `vX.Y.Z` tag, plus a weekly rebuild of the latest
+tag (Sunday 04:00 UTC) that republishes `X.Y.Z` and `latest` and adds `X.Y.Z-rYYYYMMDD`. Pushes to `main` and pull requests are only
+built and scanned. Dependabot proposes updates for Go modules, the Docker base and the actions (pinned by SHA).
 
 ## License
 
