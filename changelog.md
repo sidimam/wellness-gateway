@@ -5,6 +5,15 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **0.2.17 in produzione su Unraid** (tag `v0.2.17` su `8751049`). Run del tag `47635928898`: test ok, amd64 e arm64
+  scansionate, push di `0.2.17` e `latest` (digest `188ff977…`) tutto dalla cache delle build scansionate. Giro
+  settimanale provato a mano (`workflow_dispatch`, run `47636210667`): test saltati, checkout di `v0.2.17`, build senza
+  cache, Trivy pulito, push di `0.2.17`, `latest` e `0.2.17-r20261206` (digest `5a19bb43…`). Su Unraid prima
+  `state.json.bak-0.2.16-202612061104` (0600) e `my-wellness-gateway.xml.bak-0.2.16-202612061104`, tag `0.2.17` nel
+  template e `update_container`: healthy, «APNs attivo … production=true», «Telegram attivo», `/healthz` `v0.2.17` anche
+  dal dominio pubblico, `no-new-privileges`, `CapDrop ALL`, 256 MiB, Alpine 3.24.4 con nessun pacchetto indietro; la
+  lezione dell'8/12 resta `closed`. Attivati gli avvisi di Dependabot del repo (`PUT /vulnerability-alerts` → 204,
+  0 avvisi). Wiki: pagina Changelog con la v0.2.17.
 - **v0.2.17: solo immagine e CI** (nessun cambio al codice Go). Serve perché la ricostruzione settimanale riparte
   dall'ultimo tag: con la 0.2.16 rifarebbe un Dockerfile senza `apk upgrade`. README («Images are built…»), wiki
   Operations (aggiornamento con tag numerico al posto del vecchio «the template pins `:latest`», nuova sezione «Images and

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.17 (2026-12-06)
+Image and CI only, no change to the gateway code.
+- **Trivy before every push**: images are built without cache for `linux/amd64` and `linux/arm64` and published only if Trivy finds no fixable HIGH/CRITICAL vulnerability. Pull requests and `main` are built and scanned, never pushed.
+- **Weekly rebuild** of the latest tag every Sunday at 04:00 UTC (or by hand): republishes `X.Y.Z` and `latest` and adds `X.Y.Z-rYYYYMMDD` to roll back. `apk upgrade` in the Dockerfile makes it pick up package fixes on the pinned Alpine base.
+- Actions pinned by SHA, Dependabot for Go modules, Docker base and actions. `latest` now follows release tags instead of `main`; `X.Y` and `sha-…` tags are no longer published.
+- The iOS app 1.3.0 (build 28) shows closures in its new *Club* tab and the `closed` state in purple.
+
 ## v0.2.16 (2026-12-06)
 Club closures: no booking attempts when the club is closed.
 - **Italian national holidays are closures automatically** (1/1, 6/1, Easter and Easter Monday, 25/4, 1/5, 2/6, 15/8, 1/11, 8/12, 25/12, 26/12). If the club opens on a holiday, *Segna aperto* in Settings.
