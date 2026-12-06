@@ -72,7 +72,7 @@ jobs:
       # Le due architetture si costruiscono e si scansionano una per volta; la pubblicazione rifà la build dalla loro
       # cache, quindi spinge gli stessi strati scansionati.
       - name: Costruzione amd64 (senza cache, così apk upgrade prende sempre le correzioni)
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64
@@ -84,7 +84,7 @@ jobs:
           build-args: VERSION=${{ steps.meta.outputs.build }}
           cache-to: type=gha,scope=amd64,mode=max
       - name: Costruzione arm64
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/arm64
@@ -110,7 +110,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Pubblicazione delle immagini scansionate
         if: steps.meta.outputs.push == 'true'
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
