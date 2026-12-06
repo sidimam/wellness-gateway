@@ -318,6 +318,18 @@
     'Togliere questa chiusura? Le lezioni ferme tornano in prenotazione.': ['Remove this closure? Classes on hold go back to booking.', '¿Quitar este cierre? Las clases en pausa vuelven a reservarse.', 'Retirer cette fermeture ? Les cours en pause reprennent la réservation.', 'Diesen Schließtag entfernen? Angehaltene Kurse werden wieder gebucht.'],
   });
   T['Valgono per questo browser.'] = ['They apply to this browser.', 'Valen para este navegador.', 'Ils s\'appliquent à ce navigateur.', 'Gelten für diesen Browser.'];
+  // aspetto dell'app (build 28): stesse traduzioni dell'app Wellness Booking
+  Object.assign(T, {
+    'Prenota': ['Book', 'Reservar', 'Réserver', 'Buchen'],
+    'Colore app': ['App color', 'Color de la app', 'Couleur de l\'app', 'App-Farbe'],
+    'Verde acqua (originale)': ['Teal (original)', 'Verde agua (original)', 'Bleu sarcelle (original)', 'Türkis (Original)'],
+    'Blu': ['Blue', 'Azul', 'Bleu', 'Blau'], 'Verde': ['Green', 'Verde', 'Vert', 'Grün'], 'Arancione': ['Orange', 'Naranja', 'Orange', 'Orange'],
+    'Viola': ['Purple', 'Violeta', 'Violet', 'Lila'], 'Rosso': ['Red', 'Rojo', 'Rouge', 'Rot'], 'Grafite': ['Graphite', 'Grafito', 'Graphite', 'Graphit'],
+    'Nero': ['Black', 'Negro', 'Noir', 'Schwarz'],
+    'tutto il giorno': ['all day', 'todo el día', 'toute la journée', 'ganztägig'],
+    'lezione ferma': ['class paused', 'clase en pausa', 'cours en pause', 'Kurs pausiert'],
+    'lezioni ferme': ['classes paused', 'clases en pausa', 'cours en pause', 'Kurse pausiert'],
+  });
 
   function bindPrefs() {
     const th = document.getElementById('theme'), lg = document.getElementById('lang');

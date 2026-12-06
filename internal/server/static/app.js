@@ -9,6 +9,48 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const avatar = (pr, name, size = 32) => pr && (pr.thumbUrl || pr.pictureUrl) ? `<img class="avatar" src="${esc(pr.thumbUrl || pr.pictureUrl)}" alt="" style="width:${size}px;height:${size}px">` : `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size / 2.4)}px">${esc((name || '?').trim().slice(0, 1).toUpperCase())}</span>`;
 const STATE = { pending: 'In attesa', bursting: 'Prenotazione in corso', watching: 'Osservazione: piena', waitingList: "Lista d'attesa", booked: 'Prenotata', failed: 'Errore', expired: 'Scaduta', cancelled: 'Disdetta', closed: 'Centro chiuso' };
 
+/* ---------- aspetto dell'app (build 28): icone, chip, titolo grande nell'intestazione ---------- */
+const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" ${extra}>${d}</svg>`;
+const ICON = {
+  clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  people: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.7 3.5 2.8 3.5 5.7"/>'),
+  repeat: svg('<path d="m17 2.5 3 3-3 3M4 11.5V10a4.5 4.5 0 0 1 4.5-4.5H20M7 21.5l-3-3 3-3M20 12.5V14a4.5 4.5 0 0 1-4.5 4.5H4"/>'),
+  figure: svg('<circle cx="12" cy="4.5" r="2"/><path d="M12 8v5.5l-3.2 7M12 13.5l3.6 7M6.5 10.8 12 8.6l5.5 2.2"/>', 'class="ph"'),
+  pencil: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
+  flag: svg('<path d="M5 21V4h11l-2 4 2 4H5"/>'),
+  speaker: svg('<path d="M3 10v4h3l6 4V6l-6 4zM16 9a4 4 0 0 1 0 6"/>'),
+  pause: svg('<circle cx="12" cy="12" r="9.2"/><path d="M10 9v6M14 9v6"/>'),
+  check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+};
+const STATE_ICON = {
+  pending: ICON.clock, expired: ICON.clock,
+  bursting: svg('<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>'),
+  watching: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  waitingList: ICON.people,
+  booked: svg('<circle cx="12" cy="12" r="9.2"/><path d="m7.8 12.4 2.9 2.9 5.6-6.1"/>'),
+  failed: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>'),
+  cancelled: svg('<circle cx="12" cy="12" r="9.2"/><path d="m9 9 6 6M15 9l-6 6"/>'),
+  closed: svg('<path d="M5 21V4.5A1.5 1.5 0 0 1 6.5 3h11A1.5 1.5 0 0 1 19 4.5V21M3 21h18M14.5 12h.01"/>'),
+};
+// chip dello stato come nell'app: testo colorato su tinta al 16%
+const stateChip = s => `<span class="badge ${esc(s)}">${STATE_ICON[s] || ''}${STATE[s] || esc(s)}</span>`;
+const minutes = (a, b) => Math.round((new Date(b) - new Date(a)) / 60000);
+const durChip = (a, b) => { const m = minutes(a, b); return m > 0 ? `<span class="ichip">${ICON.clock}${m} min</span>` : ''; };
+const longDay = d => { const s = new Date(d).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1); };
+const classImg = (url, start) => `<div class="cimg">${url ? `<img src="${esc(url)}" alt="" loading="lazy">` : ICON.figure}<span class="tchip">${fmtT(start)}</span></div>`;
+// titolo grande nell'intestazione (e piccolo nella barra quando l'intestazione è scorsa via)
+function setTitle(t) {
+  $('#ptitle').textContent = t; $('#btitle').textContent = t;
+  document.title = (t === 'Wellness Gateway' ? '' : i18n.t(t) + ' · ') + 'Wellness Gateway';
+}
+// sezioni e pulsanti della barra: visibili solo dopo l'accesso
+function setNav(on) { nav.hidden = !on; $('#tools').hidden = !on; document.body.classList.toggle('authed', on); }
+// la barra compatta mostra il titolo piccolo quando quello grande le passa sotto
+const onScroll = () => { const b = $('#bar').getBoundingClientRect().bottom; document.body.classList.toggle('scrolled', $('#ptitle').getBoundingClientRect().bottom < b + 2); };
+window.addEventListener('scroll', onScroll, { passive: true });
+window.addEventListener('resize', onScroll);
+const VIEW_TITLE = { dashboard: 'Prenotazioni', classes: 'Lezioni', people: 'Persone', profiles: 'Profili', settings: 'Impostazioni', log: 'Registro attività' };
+
 async function api(path, opts = {}) {
   const r = await fetch('/api/v1' + path, { ...opts, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
   const data = await r.json().catch(() => ({}));
@@ -24,7 +66,7 @@ async function render() {
   if (st.needsSetup) return walkthrough(st);
   if (!token) return loginView();
   try { me = await api('/me'); } catch { return loginView(); }
-  nav.hidden = false;
+  setNav(true);
   $('#version').textContent = `${st.version} · ${me.user.displayName}`;
   profiles = await api('/profiles');
   if (!profiles.some(p => p.id === currentProfile)) currentProfile = '';
@@ -34,7 +76,7 @@ async function render() {
 
 /* ---------- walkthrough di primo avvio ---------- */
 function walkthrough(st) {
-  nav.hidden = true;
+  setNav(false); setTitle('Wellness Gateway');
   let step = 0;
   const steps = [
     () => `<h1>Benvenuto in Wellness Gateway</h1>
@@ -105,9 +147,9 @@ async function addProfileFromForm(m, done) {
 
 /* ---------- login ---------- */
 function loginView() {
-  nav.hidden = true;
-  main.innerHTML = `<div class="card" style="max-width:420px;margin:40px auto"><h1>Accedi</h1>
-    <label>Nome utente</label><input id="lu" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password">
+  setNav(false); setTitle('Accedi');
+  main.innerHTML = `<div class="card login">
+    <label style="margin-top:4px">Nome utente</label><input id="lu" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password">
     <div id="m"></div><p><button class="primary" id="go">Entra</button></p></div>`;
   const go = async () => {
     try { const r = await api('/auth/login', { method: 'POST', body: { username: $('#lu').value, password: $('#lp').value, deviceName: 'Web UI' } }); token = r.token; sessionStorage.setItem('wg.token', token); render(); }
@@ -116,13 +158,14 @@ function loginView() {
   $('#go').onclick = go; $('#lp').onkeydown = e => { if (e.key === 'Enter') go(); };
 }
 $('#logout').onclick = async () => { try { await api('/auth/logout', { method: 'POST' }); } catch {} token = ''; sessionStorage.removeItem('wg.token'); render(); };
-nav.querySelectorAll('button[data-view]').forEach(b => b.onclick = () => { location.hash = b.dataset.view; showView(b.dataset.view); });
+document.querySelectorAll('#bar button[data-view]').forEach(b => b.onclick = () => { location.hash = b.dataset.view; showView(b.dataset.view); });
 
 let viewId = 0, autoTimer = null;
 function showView(v) {
   viewId++;
   if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
-  nav.querySelectorAll('button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('#bar button[data-view]').forEach(b => { b.classList.toggle('active', b.dataset.view === v); if (b.dataset.view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  setTitle(VIEW_TITLE[v] || VIEW_TITLE.dashboard); onScroll();
   ({ dashboard, classes, people: peopleView, profiles: profilesView, settings, log }[v] || dashboard)();
 }
 const stillHere = id => id === viewId;
@@ -134,22 +177,26 @@ function autoRefresh(myView, fn) {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof window.__refreshNow === 'function') window.__refreshNow(); });
 const profileSelect = () => `${avatar(profiles.find(p => p.id === currentProfile), '', 28)}<select id="psel" style="width:auto" title="Profilo mywellness">${profiles.map(p => `<option value="${p.id}" ${p.id === currentProfile ? 'selected' : ''}>${esc(p.label)}${p.userId === me?.user?.id ? ' (io)' : ''}</option>`).join('')}</select>`;
 const bindProfileSelect = cb => { const s = $('#psel'); if (s) s.onchange = () => { currentProfile = s.value; cb(); }; };
-const itemCard = (it, actions) => `<div class="item">${it.pictureUrl ? `<img src="${esc(it.pictureUrl)}" alt="">` : '<div style="width:56px"></div>'}<div class="body">
-  <div class="title">${esc(it.name)} ${it.recurring ? '🔁' : ''} <span class="badge ${esc(it.state)}">${STATE[it.state] || it.state}</span></div>
-  <div class="sub">${fmtD(it.start)} – ${fmtT(it.end)}${it.room ? ' · ' + esc(it.room) : ''}${it.trainer ? ' · ' + esc(it.trainer) : ''}</div>
-  ${it.state === 'pending' && it.fireAt ? `<div class="sub">Prenoto ${fmtD(it.fireAt)}${(it.fireTimes || []).slice(1).map(t => ` ${i18n.t('e alle')} ${fmtT(t)}`).join('')}</div>` : ''}
-  ${it.state === 'watching' && (it.fireTimes || []).length > (it.round || 0) + 1 && new Date(it.fireTimes[(it.round || 0) + 1]) > new Date() ? `<div class="sub">${i18n.t('Nuovo tentativo alle')} ${fmtT(it.fireTimes[(it.round || 0) + 1])}</div>` : ''}
-  ${it.lastMessage ? `<div class="sub">${esc(it.lastMessage)}</div>` : ''}
-  ${it.lastCheck && !['booked', 'expired', 'cancelled', 'closed'].includes(it.state) ? `<div class="sub">Ultimo controllo ${fmtT(it.lastCheck)} · tentativi ${it.attempts}</div>` : ''}
-  <div class="row" style="margin-top:6px">${actions}</div></div></div>`;
+// scheda di una lezione seguita o prenotata, come nell'elenco Prenotazioni dell'app: immagine con l'orario, nome,
+// giorno e ora, righe di stato, chip dello stato e azioni
+const itemCard = (it, actions) => `<div class="cc sm${['closed', 'expired', 'cancelled'].includes(it.state) ? ' dim' : ''}">${classImg(it.pictureUrl, it.start)}<div class="cbody">
+  <div class="cname">${esc(it.name)}${it.recurring ? `<span title="Ogni settimana" style="line-height:0">${ICON.repeat}</span>` : ''}</div>
+  <div class="cline b">${longDay(it.start)} · ${fmtT(it.start)}–${fmtT(it.end)}</div>
+  ${it.room || it.trainer ? `<div class="cline">${[it.trainer, it.room].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
+  ${it.state === 'pending' && it.fireAt ? `<div class="cline">Prenoto ${fmtD(it.fireAt)}${(it.fireTimes || []).slice(1).map(t => ` ${i18n.t('e alle')} ${fmtT(t)}`).join('')}</div>` : ''}
+  ${it.state === 'watching' && (it.fireTimes || []).length > (it.round || 0) + 1 && new Date(it.fireTimes[(it.round || 0) + 1]) > new Date() ? `<div class="cline">${i18n.t('Nuovo tentativo alle')} ${fmtT(it.fireTimes[(it.round || 0) + 1])}</div>` : ''}
+  ${it.lastMessage ? `<div class="cline${it.state === 'closed' ? ' c-purple' : it.state === 'failed' ? ' c-red' : ''}">${esc(it.lastMessage)}</div>` : ''}
+  ${it.lastCheck && !['booked', 'expired', 'cancelled', 'closed'].includes(it.state) ? `<div class="cline t">Ultimo controllo ${fmtT(it.lastCheck)} · tentativi ${it.attempts}</div>` : ''}
+  <div class="cfoot">${stateChip(it.state)}${durChip(it.start, it.end)}</div>
+  ${actions.trim() ? `<div class="cacts">${actions}</div>` : ''}</div></div>`;
 
 /* ---------- prenotazioni ---------- */
 async function dashboard() {
-  if (!profiles.length) { main.innerHTML = `<div class="card"><h1>Nessun profilo</h1><p>Aggiungi un profilo mywellness da <a href="#profiles" id="gopr">Profili</a>.</p></div>`; $('#gopr').onclick = () => showView('profiles'); return; }   // niente onclick inline: la CSP lo blocca
-  main.innerHTML = `<div class="card"><div class="row"><h1 style="margin:0">Prenotazioni</h1>${profileSelect()}<button class="small" id="rf" title="Si aggiorna da solo ogni 20 secondi">Aggiorna</button></div><div id="m"></div><div id="st" class="mut"></div></div>
-    <div class="card"><h2>Lezioni seguite</h2><div id="items" class="grid"></div></div>
-    <div class="card"><h2>Prenotate su mywellness</h2><p class="mut">Tutte le prenotazioni attive del profilo, fatte dal gateway o dall'app/sito Technogym. Da qui puoi disdire.</p><div id="bk" class="grid"></div></div>
-    <div class="card"><h2>Ultime attività</h2><div id="mini" class="log"></div><p><a href="#log" id="golog">Registro completo →</a></p></div>`;
+  if (!profiles.length) { main.innerHTML = `<div class="card"><h2>Nessun profilo</h2><p>Aggiungi un profilo mywellness da <a href="#profiles" id="gopr">Profili</a>.</p></div>`; $('#gopr').onclick = () => showView('profiles'); return; }   // niente onclick inline: la CSP lo blocca
+  main.innerHTML = `<div class="card tb"><div class="row">${profileSelect()}<span class="sp"></span><button class="small" id="rf" title="Si aggiorna da solo ogni 20 secondi">Aggiorna</button></div><div id="m"></div><div id="st" class="mut"></div></div>
+    <section class="sec"><h2>Lezioni seguite</h2><div id="items" class="cards"></div></section>
+    <section class="sec"><h2>Prenotate su mywellness</h2><p class="mut">Tutte le prenotazioni attive del profilo, fatte dal gateway o dall'app/sito Technogym. Da qui puoi disdire.</p><div id="bk" class="cards"></div></section>
+    <section class="sec"><h2>Ultime attività</h2><div class="card"><div id="mini" class="log"></div><p style="margin-bottom:0"><a href="#log" id="golog">Registro completo →</a></p></div></section>`;
   const myView = viewId;
   const load = async (refresh) => {
     let items, bookings, status, lines;
@@ -188,26 +235,35 @@ async function dashboard() {
 /* ---------- lezioni ---------- */
 async function classes() {
   if (!profiles.length) return dashboard();
-  main.innerHTML = `<div class="card"><div class="row"><h1 style="margin:0">Lezioni</h1>${profileSelect()}<input id="q" placeholder="Cerca lezione, istruttore, sala" style="max-width:320px"><button class="small" id="rf">Aggiorna</button></div><div id="m"></div><div id="list"></div></div>`;
+  main.innerHTML = `<div class="card tb"><div class="row">${profileSelect()}<input id="q" placeholder="Cerca lezione, istruttore, sala" style="flex:1 1 200px;max-width:360px"><button class="small" id="rf">Aggiorna</button></div><div id="m"></div></div><div id="list"></div>`;
   let all = [];
   const myView = viewId;
+  // scheda di una lezione come nell'app: immagine con l'orario, NOME, riga di stato colorata, istruttore · sala,
+  // durata e PRENOTA (oppure il chip dello stato se la lezione è già seguita)
+  const card = c => {
+    const ended = new Date(c.end) < new Date();
+    const bi = c.bookingInfo || {};
+    const [cls, text, tip] = ended ? ['c-mut', i18n.t('conclusa')] : c.closure ? ['c-purple', `${i18n.t('Centro chiuso')}${c.closure.note ? ' · ' + esc(c.closure.note) : ''}`, c.closure.note || ''] : c.isParticipant ? ['c-green', 'Prenotata'] : c.isInWaitingList ? ['c-orange', 'In lista d\'attesa'] : bi.bookingAvailable === false ? ['c-mut', 'Non prenotabile online'] : c.opensOn && new Date(c.opensOn) > new Date() ? ['c-mut', `Apre ${fmtD(c.opensOn)}`] : c.availablePlaces <= 0 ? ['c-orange', 'Piena · lista d\'attesa'] : ['c-green', `${c.availablePlaces} liberi su ${c.maxParticipants}`];
+    const who = `<button class="small" data-who="${c.id}|${c.partitionDate}" title="Chi partecipa">${ICON.people}${c.numberOfParticipants || 0}</button>`;
+    const acts = ended ? '' : c.tracked ? (c.tracked.state === 'closed' && c.closure ? '' : stateChip(c.tracked.state)) : `<button class="small" data-addr="${c.id}|${c.partitionDate}">Ogni settimana</button>${c.closure ? '' : `<button class="cta" data-add="${c.id}|${c.partitionDate}">Prenota</button>`}`;
+    return `<div class="cc${ended ? ' ended dim' : ''}" data-open="${c.id}|${c.partitionDate}" title="${i18n.t('Chi partecipa')}">${classImg(c.pictureUrl, c.start)}<div class="cbody">
+      <div class="cname">${esc(c.name)}</div>
+      <div class="cstat ${cls}"${tip ? ` title="${esc(tip)}"` : ''}>${text}</div>
+      ${c.assignedTo || c.room ? `<div class="cline">${[c.assignedTo, c.room].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
+      <div class="cfoot">${durChip(c.start, c.end)}${who}${acts ? `<span class="row" style="gap:6px;margin-left:auto;justify-content:flex-end">${acts}</span>` : ''}</div></div></div>`;
+  };
   const draw = () => {
     if (!stillHere(myView) || !$('#q')) return;
     const q = $('#q').value.toLowerCase();
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
     const list = all.filter(c => new Date(c.start) >= midnight && (!q || (c.name + ' ' + (c.assignedTo || '') + ' ' + (c.room || '')).toLowerCase().includes(q)));
-    let html = '', day = '';
+    const days = [];
     for (const c of list) {
       const d = new Date(c.start).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
-      if (d !== day) { day = d; html += `<div class="day">${d}</div><div class="grid">`; }
-      const ended = new Date(c.end) < new Date();
-      const bi = c.bookingInfo || {};
-      const status = ended ? '' : c.closure ? `<span class="badge closed" title="${esc(c.closure.note || '')}">${i18n.t('Centro chiuso')}${c.closure.note ? ' · ' + esc(c.closure.note) : ''}</span>` : c.isParticipant ? '<span class="badge booked">Prenotata</span>' : c.isInWaitingList ? '<span class="badge waitingList">In lista d\'attesa</span>' : bi.bookingAvailable === false ? '<span class="badge">Non prenotabile online</span>' : c.opensOn && new Date(c.opensOn) > new Date() ? `<span class="badge pending">Apre ${fmtD(c.opensOn)}</span>` : c.availablePlaces <= 0 ? '<span class="badge watching">Piena · lista d\'attesa</span>' : `<span class="badge booked">${c.availablePlaces} liberi su ${c.maxParticipants}</span>`;
-      const actions = ended ? `<button class="small" data-who="${c.id}|${c.partitionDate}" title="Chi partecipa">👥 ${c.numberOfParticipants || 0}</button>` : (c.tracked ? (c.tracked.state === 'closed' && c.closure ? '' : `<span class="badge ${esc(c.tracked.state)}">${STATE[c.tracked.state]}</span>`) : `${c.closure ? '' : `<button class="small" data-add="${c.id}|${c.partitionDate}">Prenota questa</button>`}<button class="small" data-addr="${c.id}|${c.partitionDate}">Ogni settimana</button>`) + `<button class="small" data-who="${c.id}|${c.partitionDate}" title="Chi partecipa">👥 ${c.numberOfParticipants || 0}</button>`;
-      html += `<div class="item${ended ? ' ended' : ''}" data-open="${c.id}|${c.partitionDate}" style="cursor:pointer" title="${i18n.t('Chi partecipa')}">${c.pictureUrl ? `<img src="${esc(c.pictureUrl)}" alt="">` : '<div style="width:56px"></div>'}<div class="body"><div class="title">${fmtT(c.start)}–${fmtT(c.end)} · ${esc(c.name)}${ended ? ` <span class="badge">${i18n.t('conclusa')}</span>` : ''}</div><div class="sub">${esc(c.assignedTo || '')}${c.room ? ' · ' + esc(c.room) : ''}</div><div class="row" style="margin-top:6px">${status} ${actions}</div></div></div>`;
-      if (list[list.indexOf(c) + 1] && new Date(list[list.indexOf(c) + 1].start).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) !== d) html += '</div>';
+      if (!days.length || days[days.length - 1].d !== d) days.push({ d, items: [] });
+      days[days.length - 1].items.push(c);
     }
-    $('#list').innerHTML = html + '</div>' || '<p class="mut">Nessuna lezione.</p>';
+    $('#list').innerHTML = days.length ? days.map(g => `<div class="day">${g.d}</div><div class="cards">${g.items.map(card).join('')}</div>`).join('') : '<div class="cards"><p class="mut">Nessuna lezione.</p></div>';
     const add = (b, rec) => async () => { try { await api('/items', { method: 'POST', body: { profileId: currentProfile, classId: b.split('|')[0], partitionDate: +b.split('|')[1], recurring: rec } }); msg($('#m'), 'Aggiunta alle prenotazioni automatiche.', true); load(); } catch (e) { msg($('#m'), e.message); } };
     main.querySelectorAll('[data-add]').forEach(b => b.onclick = add(b.dataset.add, false));
     main.querySelectorAll('[data-addr]').forEach(b => b.onclick = add(b.dataset.addr, true));
@@ -279,10 +335,10 @@ async function peopleView() {
   const myView = viewId;
   const facs = [...new Map(profiles.map(p => [p.facilityId, p.facilityName])).entries()];
   let fac = (profiles.find(p => p.id === currentProfile) || profiles[0]).facilityId, trend = 'week', period = '';
-  main.innerHTML = `<div class="card"><div class="row"><h1 style="margin:0">Persone</h1>${facs.length > 1 ? `<select id="pf" style="width:auto">${facs.map(([id, n]) => `<option value="${id}" ${id === fac ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<span class="mut">${esc(facs[0][1])}</span>`}<span id="pstats" class="mut"></span></div>
+  main.innerHTML = `<div class="card"><div class="row">${facs.length > 1 ? `<select id="pf" style="width:auto">${facs.map(([id, n]) => `<option value="${id}" ${id === fac ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<span class="mut">${esc(facs[0][1])}</span>`}<span id="pstats" class="mut"></span></div>
     <p class="mut">Il gateway legge gli iscritti delle lezioni che segui o hai prenotato (ogni poche ore, e poco prima dell'inizio) e la classifica MOVEs del centro (ogni ora). Sono gli stessi dati pubblici che mostra l'app Technogym: nickname, foto, nome e cognome del profilo pubblico; chi ha il profilo privato resta anonimo (e se lo rende privato il nome viene cancellato). Tutto resta nel database del gateway (people.db).</p></div>
     <div class="card"><div class="row"><h2 style="margin:0">Classifica MOVEs</h2><select id="ptrend" style="width:auto"><option value="week">Settimanale</option><option value="month">Mensile</option></select><select id="pperiod" style="width:auto"></select></div><div id="podium" class="row" style="justify-content:center;gap:24px;margin:14px 0"></div><div id="lb"></div></div>
-    <div class="card"><div class="row"><h2 style="margin:0">Compagni di corso</h2><input id="pq" placeholder="Cerca nome o nickname" style="max-width:260px"></div><div id="members" class="grid" style="margin-top:10px"></div></div>`;
+    <section class="sec"><div class="sec-h"><h2>Compagni di corso</h2><input id="pq" placeholder="Cerca nome o nickname" style="flex:1 1 200px;max-width:300px"></div><div id="members" class="cards"></div></section>`;
   const loadLB = async () => {
     try {
       const r = await api(`/people/leaderboard?facility=${encodeURIComponent(fac)}&trend=${trend}${period ? '&period=' + encodeURIComponent(period) : ''}`);
@@ -339,7 +395,7 @@ function profileCardHTML(c) {
 /* ---------- utenti e account mywellness ---------- */
 async function profilesView() {
   const admin = me.user.isAdmin;
-  main.innerHTML = `<div class="card"><div class="row"><h1 style="margin:0">Utenti e account mywellness</h1>${admin ? '<button class="primary" id="newu">+ Nuovo utente</button>' : ''}</div>
+  main.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">Utenti e account mywellness</h2><span class="sp"></span>${admin ? '<button class="primary" id="newu">+ Nuovo utente</button>' : ''}</div>
     <p class="mut">Ogni utente entra nell'app con nome utente e password del gateway. Un utente normale ha il suo account Technogym mywellness e vede solo quello; un amministratore vede e gestisce tutti i profili e può anche essere solo locale, senza account mywellness. Tocca un utente per modificare tutti i suoi parametri.</p>
     <div id="m"></div><div id="ulist"></div></div>
     <div class="card"><h2>Account mywellness senza utente</h2><p class="mut">Account rimasti senza persona (per esempio dopo l'eliminazione di un utente): assegnali a un utente dalla sua finestra, oppure rimuovili.</p><div id="orph"></div></div>
@@ -348,12 +404,12 @@ async function profilesView() {
   const load = async () => {
     profiles = await api('/profiles');
     users = admin ? await api('/users') : [me.user];
-    $('#ulist').innerHTML = `<table><tr><th>Nome utente</th><th>Nome</th><th>Ruolo</th><th>Account mywellness</th><th>Centro</th><th>Attive</th><th>Login mywellness</th></tr>${users.map(u => { const mineAll = profiles.filter(p => p.userId === u.id); const pr = mineAll[0]; return `<tr class="urow" data-u="${u.id}" style="cursor:pointer"><td><div class="row" style="gap:8px">${avatar(pr, u.displayName)}<b>${esc(u.username)}</b></div></td><td>${esc(u.displayName)}${pr && pr.displayName ? `<br><small class="mut">${esc(pr.displayName)}${pr.nickName ? ' · ' + esc(pr.nickName) : ''}</small>` : ''}</td><td>${u.isAdmin ? '<span class="badge bursting">admin</span>' : '<span class="badge">utente</span>'}</td>
+    $('#ulist').innerHTML = `<div class="tw"><table class="utable"><tr><th>Nome utente</th><th>Nome</th><th>Ruolo</th><th>Account mywellness</th><th>Centro</th><th>Attive</th><th>Login mywellness</th></tr>${users.map(u => { const mineAll = profiles.filter(p => p.userId === u.id); const pr = mineAll[0]; return `<tr class="urow" data-u="${u.id}" style="cursor:pointer"><td><div class="row" style="gap:8px">${avatar(pr, u.displayName)}<b>${esc(u.username)}</b></div></td><td>${esc(u.displayName)}${pr && pr.displayName ? `<br><small class="mut">${esc(pr.displayName)}${pr.nickName ? ' · ' + esc(pr.nickName) : ''}</small>` : ''}</td><td>${u.isAdmin ? '<span class="badge bursting">admin</span>' : '<span class="badge">utente</span>'}</td>
       <td>${pr ? `${esc(pr.username)}${pr.ownerUserIds && pr.ownerUserIds.length ? ' 🔒' : ''}` : '<span class="badge failed">nessuno</span>'}</td><td>${mineAll.map(p => esc(p.facilityName)).join('<br>')}</td><td>${mineAll.map(p => `${p.activeBookings}/${p.maxBookings}`).join('<br>')}</td>
-      <td>${pr ? (pr.lastLoginError ? `<span class="lv-error">${esc(pr.lastLoginError)}</span>` : pr.lastLoginAt ? `<span class="lv-success">ok ${fmtD(pr.lastLoginAt)}</span>` : '—') : ''}</td></tr>`; }).join('')}</table>`;
+      <td>${pr ? (pr.lastLoginError ? `<span class="lv-error">${esc(pr.lastLoginError)}</span>` : pr.lastLoginAt ? `<span class="lv-success">ok ${fmtD(pr.lastLoginAt)}</span>` : '—') : ''}</td></tr>`; }).join('')}</table></div>`;
     main.querySelectorAll('.urow').forEach(r => r.onclick = () => openUser(users.find(u => u.id === r.dataset.u)));
     const orph = profiles.filter(p => !p.userId);
-    $('#orph').innerHTML = orph.length ? `<table>${orph.map(p => `<tr><td>${esc(p.label)}</td><td>${esc(p.username)}</td><td>${esc(p.facilityName)}</td><td class="row"><button class="small" data-relogin="${p.id}">Rifai login</button><button class="danger" data-delp="${p.id}">Rimuovi</button></td></tr>`).join('')}</table>` : '<p class="mut">Nessuno.</p>';
+    $('#orph').innerHTML = orph.length ? `<div class="tw"><table>${orph.map(p => `<tr><td>${esc(p.label)}</td><td>${esc(p.username)}</td><td>${esc(p.facilityName)}</td><td class="row"><button class="small" data-relogin="${p.id}">Rifai login</button><button class="danger" data-delp="${p.id}">Rimuovi</button></td></tr>`).join('')}</table></div>` : '<p class="mut">Nessuno.</p>';
     main.querySelectorAll('[data-relogin]').forEach(b => b.onclick = async () => { try { await api(`/profiles/${b.dataset.relogin}/relogin`, { method: 'POST' }); load(); } catch (e) { msg($('#m'), e.message); } });
     main.querySelectorAll('[data-delp]').forEach(b => b.onclick = async () => { if (confirm(i18n.t('Rimuovere il profilo e le sue lezioni seguite?'))) { await api('/profiles/' + b.dataset.delp, { method: 'DELETE' }); load(); } });
   };
@@ -463,18 +519,25 @@ async function profilesView() {
 }
 
 /* ---------- impostazioni ---------- */
+// colore dell'app come nell'app iPhone (cerchi; il Nero ha l'anello verde acqua): vale per questo browser
+const colorPicker = () => `<div class="swatches" id="color">${wgColor.list.map(c => `<button type="button" class="sw${c.key === 'nero' ? ' ring' : ''}" style="--c:${c.hdr};--t:${c.tint}" data-color="${c.key}" title="${c.label}" aria-pressed="${wgColor.get() === c.key}">${ICON.check}<span class="sr-only">${c.label}</span></button>`).join('')}</div>`;
+function bindColorPicker() {
+  const bs = main.querySelectorAll('#color [data-color]');
+  bs.forEach(b => b.onclick = () => { wgColor.set(b.dataset.color); bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+}
 async function settings(scope) {
   scope = scope || 'mine';
   const q = scope === 'default' ? '?scope=default' : '';
   const s = await api('/settings' + q); const st = await api('/status');
   const ro = false; // ogni utente modifica le PROPRIE impostazioni; l'amministratore anche le predefinite (scope=default)
-  main.innerHTML = `<div class="card"><h1>Impostazioni</h1>
+  main.innerHTML = `<div class="card">
     <h2>Aspetto e lingua</h2><div class="grid">
       <div><label>Tema</label><select id="theme"><option value="system">Sistema</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select></div>
       <div><label>Lingua</label><select id="lang"><option value="it">Italiano</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select></div>
+      <div><label>Colore app</label>${colorPicker()}</div>
     </div><p class="mut">Valgono per questo browser.</p></div>
     ${me.user.isAdmin ? '<div class="card" id="seccard"><h2>Livello di sicurezza</h2><p class="mut">Calcolo in corso…</p></div>' : ''}
-    <div class="card" id="closecard"><h2>Chiusure del centro</h2><p class="mut">Caricamento…</p></div>
+    <section class="sec" id="closecard"><h2>Chiusure del centro</h2><p class="mut">Caricamento…</p></section>
     <div class="card"><h2>Motore</h2>
     <p class="mut">${me.user.isAdmin ? `<label>Stai modificando</label><select id="scope"><option value="mine" ${scope === 'mine' ? 'selected' : ''}>Le mie impostazioni</option><option value="default" ${scope === 'default' ? 'selected' : ''}>Le impostazioni predefinite (per chi non ha le sue)</option></select>` : ''}
     ${me?.user?.isAdmin ? `<span class="row" style="gap:8px"><button type="button" class="small" id="tgtest">📨 ${i18n.t('Invia riepilogo su Telegram')}</button><span id="tgmsg" class="mut"></span></span><br>` : ''}
@@ -495,7 +558,7 @@ async function settings(scope) {
     <div id="m"></div>${ro ? '<p class="mut">Solo l\'amministratore può modificare le impostazioni.</p>' : '<p><button class="primary" id="save">Salva</button></p>'}</div>
     <div class="card"><h2>Stato</h2><table><tr><th>Versione</th><td>${esc(st.version)}</td></tr><tr><th>Avviato</th><td>${fmtD(st.startedAt)}</td></tr><tr><th>Push APNs</th><td>${st.push ? 'attivo' : 'non configurato'}</td></tr><tr><th>Lezioni seguite</th><td>${st.activeItems} in corso su ${st.items}</td></tr><tr><th>Indirizzo pubblico</th><td>${esc(st.publicUrl || '—')}</td></tr></table>
     <p><button class="small" id="tn">Invia notifica di prova ai miei dispositivi</button> <span id="tnm" class="mut"></span></p></div>`;
-  i18n.bindPrefs();
+  i18n.bindPrefs(); bindColorPicker();
   if ($('#seccard')) securityCard($('#seccard'));
   closuresCard($('#closecard'));
   let rules = s.openRules.slice();
@@ -506,7 +569,7 @@ async function settings(scope) {
   const drawRules = () => {
     const today = new Date().toISOString().slice(0, 10);
     const active = (r) => !r.validFrom || r.validFrom <= today;
-    $('#rules').innerHTML = `<table><tr><th>Testo nel nome</th><th>Valida dal</th><th>Giorni prima</th><th>Ora</th><th>Anche alle</th><th>Max prenotazioni</th><th>Max a settimana</th><th>Lezioni intercettate</th><th></th></tr>${rules.map((r, i) => `<tr${active(r) ? '' : ' style="opacity:.75"'}><td><input data-p="${i}" value="${esc(r.pattern)}" ${ro || r.pattern === '*' ? 'disabled' : ''} placeholder="es. Reformer"></td><td><input data-vf="${i}" type="date" value="${esc(r.validFrom || '')}" ${ro ? 'disabled' : ''} style="width:150px" title="Vuoto = sempre; altrimenti la regola vale per le aperture da questo giorno">${active(r) ? '' : `<div class="mut" style="font-size:11px">${i18n.t('dal')} ${esc(r.validFrom)}</div>`}</td><td><input data-d="${i}" type="number" min="0" value="${r.daysBefore}" ${ro ? 'disabled' : ''} style="width:80px"></td><td><input data-t="${i}" type="time" value="${String(r.hour).padStart(2, '0')}:${String(r.minute).padStart(2, '0')}" ${ro ? 'disabled' : ''} style="width:110px"></td><td><input data-aa="${i}" type="time" value="${esc(r.alsoAt || '')}" ${ro ? 'disabled' : ''} style="width:110px" title="${i18n.t('Secondo orario di primo tentativo nello stesso giorno (vuoto = nessuno)')}"></td><td>${r.pattern === '*' ? '<span class="mut" style="font-size:12px">limite del profilo</span>' : `<input data-mx="${i}" type="number" min="0" value="${r.maxBookings || 0}" ${ro ? 'disabled' : ''} style="width:80px" title="0 = conta nel limite del profilo; >0 = quota separata che non conta nel limite del profilo">`}</td><td>${r.pattern === '*' ? '' : `<input data-mw="${i}" type="number" min="0" value="${r.maxPerWeek || 0}" ${ro ? 'disabled' : ''} style="width:80px" title="0 = nessun limite settimanale">`}</td><td class="mut matchcell" style="font-size:12px">${r.pattern === '*' ? 'tutte le altre' : (matches(r.pattern).join(', ') || (r.pattern.trim() ? 'nessuna lezione in calendario' : 'scrivi un testo'))}</td><td>${!ro && r.pattern !== '*' ? `<button class="danger" data-x="${i}">Elimina</button>` : ''}</td></tr>`).join('')}</table>`;
+    $('#rules').innerHTML = `<div class="tw"><table><tr><th>Testo nel nome</th><th>Valida dal</th><th>Giorni prima</th><th>Ora</th><th>Anche alle</th><th>Max prenotazioni</th><th>Max a settimana</th><th>Lezioni intercettate</th><th></th></tr>${rules.map((r, i) => `<tr${active(r) ? '' : ' style="opacity:.75"'}><td><input data-p="${i}" value="${esc(r.pattern)}" ${ro || r.pattern === '*' ? 'disabled' : ''} placeholder="es. Reformer"></td><td><input data-vf="${i}" type="date" value="${esc(r.validFrom || '')}" ${ro ? 'disabled' : ''} style="width:150px" title="Vuoto = sempre; altrimenti la regola vale per le aperture da questo giorno">${active(r) ? '' : `<div class="mut" style="font-size:11px">${i18n.t('dal')} ${esc(r.validFrom)}</div>`}</td><td><input data-d="${i}" type="number" min="0" value="${r.daysBefore}" ${ro ? 'disabled' : ''} style="width:80px"></td><td><input data-t="${i}" type="time" value="${String(r.hour).padStart(2, '0')}:${String(r.minute).padStart(2, '0')}" ${ro ? 'disabled' : ''} style="width:110px"></td><td><input data-aa="${i}" type="time" value="${esc(r.alsoAt || '')}" ${ro ? 'disabled' : ''} style="width:110px" title="${i18n.t('Secondo orario di primo tentativo nello stesso giorno (vuoto = nessuno)')}"></td><td>${r.pattern === '*' ? '<span class="mut" style="font-size:12px">limite del profilo</span>' : `<input data-mx="${i}" type="number" min="0" value="${r.maxBookings || 0}" ${ro ? 'disabled' : ''} style="width:80px" title="0 = conta nel limite del profilo; >0 = quota separata che non conta nel limite del profilo">`}</td><td>${r.pattern === '*' ? '' : `<input data-mw="${i}" type="number" min="0" value="${r.maxPerWeek || 0}" ${ro ? 'disabled' : ''} style="width:80px" title="0 = nessun limite settimanale">`}</td><td class="mut matchcell" style="font-size:12px">${r.pattern === '*' ? 'tutte le altre' : (matches(r.pattern).join(', ') || (r.pattern.trim() ? 'nessuna lezione in calendario' : 'scrivi un testo'))}</td><td>${!ro && r.pattern !== '*' ? `<button class="danger" data-x="${i}">Elimina</button>` : ''}</td></tr>`).join('')}</table></div>`;
     main.querySelectorAll('[data-p]').forEach(i => i.oninput = () => { rules[+i.dataset.p].pattern = i.value; const td = i.closest('tr').querySelector('.matchcell'); td.textContent = matches(i.value).join(', ') || (i.value.trim() ? 'nessuna lezione in calendario' : 'scrivi un testo'); });
     main.querySelectorAll('[data-vf]').forEach(i => i.oninput = () => { rules[+i.dataset.vf].validFrom = i.value || undefined; });
     main.querySelectorAll('[data-mw]').forEach(i => i.oninput = () => rules[+i.dataset.mw].maxPerWeek = +i.value);
@@ -561,23 +624,29 @@ async function closuresCard(el) {
   try { r = await api('/closures'); } catch (e) { el.innerHTML = `<h2>${i18n.t('Chiusure del centro')}</h2><div class="msg err">${esc(e.message)}</div>`; return; }
   const edit = r.canEdit;
   const when = c => `${fmtDayL(c.from)}${c.to && c.to !== c.from ? ' → ' + fmtDayL(c.to) : ''}${c.startTime || c.endTime ? ` · ${esc(c.startTime || '00:00')}–${esc(c.endTime || '24:00')}` : ''}`;
-  const row = c => `<tr><td>${when(c)}</td><td>${esc(c.note || '—')}</td><td><span class="badge${c.source === 'holiday' ? '' : ' closed'}">${i18n.t(CL_SRC[c.source] || c.source)}</span></td><td>${c.affected || 0}</td>${edit ? `<td><button class="small${c.source === 'holiday' ? '' : ' danger'}" data-cdel="${esc(c.id)}">${c.source === 'holiday' ? i18n.t('Segna aperto') : i18n.t('Elimina')}</button></td>` : ''}</tr>`;
+  // una chiusura come negli avvisi del centro dell'app: riquadro data (mese in alto, giorno grande; rosso per le festività),
+  // motivo, quando, chip di origine e delle lezioni ferme
+  const SRC_ICON = { manual: ICON.pencil, holiday: ICON.flag, technogym: ICON.speaker };
+  const tile = c => { const d = new Date(c.from + 'T12:00:00'); return `<div class="dtile${c.source === 'holiday' ? ' hol' : ''}" aria-hidden="true"><span class="m">${d.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</span><span class="d">${d.getDate()}</span></div>`; };
+  const row = c => `<div class="clo">${tile(c)}<div class="cbody"><div class="ctitle">${esc(c.note || i18n.t('Centro chiuso'))}</div>
+    <div class="cline">${when(c)}${c.startTime || c.endTime ? '' : ' · ' + i18n.t('tutto il giorno')}</div>
+    <div class="cfoot"><span class="ichip">${SRC_ICON[c.source] || ICON.pencil}<span class="cap">${i18n.t(CL_SRC[c.source] || c.source)}</span></span>${c.affected ? `<span class="ichip">${ICON.pause}${c.affected} ${i18n.t(c.affected === 1 ? 'lezione ferma' : 'lezioni ferme')}</span>` : ''}${edit ? `<button class="${c.source === 'holiday' ? 'small' : 'danger'}" style="margin-left:auto" data-cdel="${esc(c.id)}">${c.source === 'holiday' ? i18n.t('Segna aperto') : i18n.t('Elimina')}</button>` : ''}</div></div></div>`;
   // le festività oltre i prossimi 60 giorni (senza lezioni ferme) stanno in un elenco richiudibile
   const horizon = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
   const near = r.closures.filter(c => c.source !== 'holiday' || c.from <= horizon || c.affected), later = r.closures.filter(c => !near.includes(c));
   const today = new Date(); const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  el.innerHTML = `<h2>🚫 ${i18n.t('Chiusure del centro')}</h2>
+  el.innerHTML = `<h2>${i18n.t('Chiusure del centro')}</h2>
     <p class="mut">${i18n.t('Nei giorni di chiusura il gateway non prova a prenotare: le lezioni seguite restano ferme come «Centro chiuso» e ripartono da sole se la chiusura viene tolta. Le festività nazionali italiane sono chiuse in automatico; se il centro quel giorno apre, segnala aperta.')}</p>
-    ${r.closures.length ? `<table><tr><th>${i18n.t('Quando')}</th><th>${i18n.t('Motivo')}</th><th>${i18n.t('Origine')}</th><th>${i18n.t('Lezioni ferme')}</th>${edit ? '<th></th>' : ''}</tr>${near.map(row).join('')}</table>
-      ${later.length ? `<details style="margin-top:6px"><summary class="mut" style="cursor:pointer">${i18n.t('Altre festività nazionali')} (${later.length})</summary><table>${later.map(row).join('')}</table></details>` : ''}` : `<p class="mut">${i18n.t('Nessuna chiusura in programma.')}</p>`}
-    ${r.openHolidays && r.openHolidays.length ? `<p class="mut" style="margin-top:10px">${i18n.t('Festività in cui il centro è aperto:')} ${r.openHolidays.map(h => `${fmtDayL(h.date)} (${esc(h.name)})${edit ? ` <button class="small" data-creo="${esc(h.date)}">${i18n.t('Richiudi')}</button>` : ''}`).join(' · ')}</p>` : ''}
-    ${edit ? `<h2 style="margin-top:14px">${i18n.t('Aggiungi chiusura')}</h2><div class="grid">
+    ${r.closures.length ? `<div class="cards">${near.map(row).join('')}</div>
+      ${later.length ? `<details class="more"><summary>${i18n.t('Altre festività nazionali')} (${later.length})</summary><div class="cards">${later.map(row).join('')}</div></details>` : ''}` : `<div class="cards"><p class="mut">${i18n.t('Nessuna chiusura in programma.')}</p></div>`}
+    ${r.openHolidays && r.openHolidays.length ? `<p class="mut note" style="margin-top:12px">${i18n.t('Festività in cui il centro è aperto:')} ${r.openHolidays.map(h => `${fmtDayL(h.date)} (${esc(h.name)})${edit ? ` <button class="small" data-creo="${esc(h.date)}">${i18n.t('Richiudi')}</button>` : ''}`).join(' · ')}</p>` : ''}
+    ${edit ? `<div class="card" style="margin-top:16px"><h2>${i18n.t('Aggiungi chiusura')}</h2><div class="grid">
       <div><label>${i18n.t('Dal')}</label><input id="cl-f" type="date" min="${iso(today)}" value="${iso(today)}"></div>
       <div><label>${i18n.t('Al (vuoto = un giorno)')}</label><input id="cl-t" type="date" min="${iso(today)}"></div>
       <div><label>${i18n.t('Dalle (vuoto = tutto il giorno)')}</label><input id="cl-s" type="time"></div>
       <div><label>${i18n.t('Alle')}</label><input id="cl-e" type="time"></div>
-      <div style="grid-column:span 2"><label>${i18n.t('Motivo')}</label><input id="cl-n" maxlength="120" placeholder="${i18n.t('es. Club chiuso per manutenzione')}"></div>
-    </div><div id="cl-m"></div><p><button class="primary" id="cl-add">${i18n.t('Aggiungi chiusura')}</button></p>` : `<p class="mut">${i18n.t('Le chiusure le cambia l\'amministratore.')}</p>`}`;
+      <div style="grid-column:1/-1"><label>${i18n.t('Motivo')}</label><input id="cl-n" maxlength="120" placeholder="${i18n.t('es. Club chiuso per manutenzione')}"></div>
+    </div><div id="cl-m"></div><p style="margin-bottom:0"><button class="primary" id="cl-add">${i18n.t('Aggiungi chiusura')}</button></p></div>` : `<p class="mut note" style="margin-top:12px">${i18n.t('Le chiusure le cambia l\'amministratore.')}</p>`}`;
   el.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => {
     const hol = b.dataset.cdel.startsWith('holiday-');
     if (!confirm(i18n.t(hol ? 'Segnare il centro aperto in questa festività? Il gateway tornerà a prenotare quel giorno.' : 'Togliere questa chiusura? Le lezioni ferme tornano in prenotazione.'))) return;
@@ -593,10 +662,10 @@ async function closuresCard(el) {
 /* ---------- registro ---------- */
 async function log() {
   const names = Object.fromEntries(profiles.map(p => [p.id, p.label]));
-  main.innerHTML = `<div class="card"><div class="row"><h1 style="margin:0">Registro attività</h1>
+  main.innerHTML = `<div class="card"><div class="row">
     <select id="lsel" style="width:auto"><option value="">Tutti i profili</option>${profiles.map(p => `<option value="${p.id}" ${p.id === currentProfile ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select>
     <select id="llev" style="width:auto"><option value="">Tutti i livelli</option><option value="success">Successi</option><option value="warn">Avvisi</option><option value="error">Errori</option></select>
-    <button class="small" id="rf">Aggiorna</button></div><div id="loglist" class="log" style="margin-top:12px"></div></div>`;
+    <span class="sp"></span><button class="small" id="rf">Aggiorna</button></div><div id="loglist" class="log" style="margin-top:12px"></div></div>`;
   const myView = viewId;
   const load = async () => {
     const pid = $('#lsel').value, lev = $('#llev').value;

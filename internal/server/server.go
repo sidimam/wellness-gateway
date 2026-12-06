@@ -138,7 +138,7 @@ func (s *Server) Handler() http.Handler {
 		files.ServeHTTP(w, r)
 	}))
 	index, _ := fs.ReadFile(sub, "index.html")
-	index = []byte(strings.NewReplacer("/ui/app.css", "/ui/app.css?v="+Version, "/ui/i18n.js", "/ui/i18n.js?v="+Version, "/ui/app.js", "/ui/app.js?v="+Version).Replace(string(index)))
+	index = []byte(strings.NewReplacer("/ui/app.css", "/ui/app.css?v="+Version, "/ui/theme.js", "/ui/theme.js?v="+Version, "/ui/i18n.js", "/ui/i18n.js?v="+Version, "/ui/app.js", "/ui/app.js?v="+Version).Replace(string(index)))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		w.Header().Set("Cache-Control", "no-store, must-revalidate")

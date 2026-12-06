@@ -5,6 +5,42 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **Web UI con l'aspetto dell'app Wellness Booking (build 28)** (non ancora rilasciata: nessun tag, immagine o deploy).
+  Simone voleva la web UI uguale all'app. Nessun cambio alle API né al motore; le funzioni restano le stesse.
+  - **Intestazione.** Fascia con la sfumatura del colore dell'app e titolo grande della pagina, che scorre con la pagina;
+    in alto resta una barra compatta colorata che, passato il titolo grande, mostra il titolo piccolo (come l'app con la
+    fascia che scorre, in lavorazione nell'altra sessione). Fondo grigio raggruppato chiaro/scuro, schede con raggio 16.
+  - **Schede delle lezioni.** Lezioni e Prenotazioni come le schede dell'app: immagine con il chip bianco dell'orario
+    (figura al posto della foto se manca), nome in maiuscolo, riga di stato colorata, istruttore · sala, chip grigio della
+    durata con l'orologio, pulsante a capsula **PRENOTA** («Prenota questa» diventa «Prenota»), «Ogni settimana» e 👥
+    restano. Lezioni raggruppate per giorno in una griglia (1 colonna su iPhone, 2–3 su iPad e Mac).
+  - **Chip di stato** con testo colorato su tinta al 16% e icona: prenotata verde, osservazione/lista d'attesa arancione,
+    in corso blu, errore/scaduta/disdetta rosso, centro chiuso viola, in attesa grigio. Gli altri badge seguono lo stesso
+    stile.
+  - **Chiusure del centro** come gli avvisi del centro dell'app: riquadro data con la fascia del mese (viola per le
+    chiusure, rosso per le festività) e il giorno grande, motivo, quando (con «tutto il giorno»), chip dell'origine e delle
+    lezioni ferme; Elimina / Segna aperto nella riga dei chip. Il modulo «Aggiungi chiusura» è in una scheda.
+  - **Colore app** (nuovo, Impostazioni → Aspetto e lingua): gli otto colori dell'app, compreso il **Nero** (intestazione
+    quasi nera, testi e pulsanti verde acqua), salvato nel browser come tema e lingua.
+  - **Safari.** `viewport-fit=cover` e `env(safe-area-inset-*)`; su iPhone e iPad verticale le sezioni sono una barra
+    flottante in basso (su iPhone Registro passa nella barra in alto, Esci solo icona), da 1024 px pillole nella barra;
+    campi a 16 px (niente zoom su iOS); finestre come fogli dal basso su iPhone; prefissi `-webkit-` dove servono
+    (sticky, backdrop-filter, mask, appearance); tabelle larghe che scorrono dentro la scheda, nessuno scorrimento
+    orizzontale a 375 px.
+  - **Correzione.** Il tema scelto non si applicava all'apertura: lo script inline in `index.html` era bloccato dalla CSP
+    (`default-src 'self'`). Ora tema e colore li applica `static/theme.js`, caricato in testa con `?v=<versione>`.
+  - **File.** `internal/server/static/{index.html,app.css,app.js,i18n.js}`, nuovo `static/theme.js`,
+    `internal/server/server.go` (versione nell'URL di `theme.js`), `wiki/Web-UI.md` (sezione Look, colore, chiusure).
+    Traduzioni nuove in `i18n.js` prese dall'app (Prenota, Colore app, nomi dei colori, «tutto il giorno», lezioni ferme).
+  - **Prove.** `go vet`, `gofmt`, `go test ./...` verdi; `node --check` sui tre script. Mock `scripts/mockui.py 8611` nel
+    browser integrato a 375×812, 768×1024, 1024×768 e 1280×800, chiaro e scuro: tutte le pagine (accesso, walkthrough,
+    Prenotazioni, Lezioni, Persone con finestra socio e partecipanti, Profili con finestra utente, Impostazioni con
+    sicurezza, chiusure, regole, Registro); `scrollWidth` = larghezza della finestra ovunque. Provati accesso e uscita,
+    PRENOTA, apertura partecipanti, aggiunta e rimozione di una chiusura, colore Nero, lingua tedesca (etichette che
+    entrano a 375 e 1024 px). Lezioni prenotabili, utenti e registro iniettati solo nella scheda di prova (il mock non li
+    ha; `mockui.py` non è cambiato perché lo usa l'altra sessione). Gateway vero con configurazione vuota nello
+    scratchpad su 127.0.0.1:8612: con la CSP vera tema «Chiaro» e colore Viola si applicano all'apertura, nessun errore
+    in console.
 - **0.2.18 in produzione su Unraid** (tag annotato `v0.2.18` su `698c88f`). Codice nel commit `698c88f`; questa voce nel
   commit successivo.
   - **CI.** Run di `main` `47647963550`: test con Go 1.27 e le action nuove, build amd64 e arm64, Trivy pulito, nessun push.
