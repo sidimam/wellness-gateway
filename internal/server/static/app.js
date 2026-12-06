@@ -145,7 +145,7 @@ const itemCard = (it, actions) => `<div class="item">${it.pictureUrl ? `<img src
 
 /* ---------- prenotazioni ---------- */
 async function dashboard() {
-  if (!profiles.length) { main.innerHTML = `<div class="card"><h1>Nessun profilo</h1><p>Aggiungi un profilo mywellness da <a href="#profiles" onclick="location.hash='profiles';showView('profiles')">Profili</a>.</p></div>`; return; }
+  if (!profiles.length) { main.innerHTML = `<div class="card"><h1>Nessun profilo</h1><p>Aggiungi un profilo mywellness da <a href="#profiles" id="gopr">Profili</a>.</p></div>`; $('#gopr').onclick = () => showView('profiles'); return; }   // niente onclick inline: la CSP lo blocca
   main.innerHTML = `<div class="card"><div class="row"><h1 style="margin:0">Prenotazioni</h1>${profileSelect()}<button class="small" id="rf" title="Si aggiorna da solo ogni 20 secondi">Aggiorna</button></div><div id="m"></div><div id="st" class="mut"></div></div>
     <div class="card"><h2>Lezioni seguite</h2><div id="items" class="grid"></div></div>
     <div class="card"><h2>Prenotate su mywellness</h2><p class="mut">Tutte le prenotazioni attive del profilo, fatte dal gateway o dall'app/sito Technogym. Da qui puoi disdire.</p><div id="bk" class="grid"></div></div>
@@ -272,7 +272,7 @@ async function drawMember(id) {
       <p class="row" style="margin-top:12px">${backBtn()}<button type="button" class="small" data-close>Chiudi</button></p></div>`;
     bindNav(dlg); bindZoom(dlg);
     dlg.querySelectorAll('[data-class]').forEach(tr => tr.onclick = () => { const [cid, pd] = tr.dataset.class.split('|'); const a = r.attendance.find(x => x.classId === cid && String(x.partitionDate) === pd); navPush(() => drawParticipants(currentProfile, { id: cid, partitionDate: +pd, name: a.name, start: a.start, room: a.room, assignedTo: a.trainer })); });
-  } catch (e) { dlg.innerHTML = `<div class="dlg"><p class="msg err">${esc(e.message)}</p><button type="button" class="small" onclick="this.closest('dialog').close()">Chiudi</button></div>`; }
+  } catch (e) { dlg.innerHTML = `<div class="dlg"><p class="msg err">${esc(e.message)}</p><button type="button" class="small" id="zclose">Chiudi</button></div>`; dlg.querySelector('#zclose').onclick = () => dlg.close(); }
 }
 async function peopleView() {
   if (!profiles.length) return dashboard();
@@ -473,6 +473,7 @@ async function settings(scope) {
       <div><label>Tema</label><select id="theme"><option value="system">Sistema</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select></div>
       <div><label>Lingua</label><select id="lang"><option value="it">Italiano</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select></div>
     </div><p class="mut">Valgono per questo browser.</p></div>
+    ${me.user.isAdmin ? '<div class="card" id="seccard"><h2>Livello di sicurezza</h2><p class="mut">Calcolo in corso…</p></div>' : ''}
     <div class="card"><h2>Motore</h2>
     <p class="mut">${me.user.isAdmin ? `<label>Stai modificando</label><select id="scope"><option value="mine" ${scope === 'mine' ? 'selected' : ''}>Le mie impostazioni</option><option value="default" ${scope === 'default' ? 'selected' : ''}>Le impostazioni predefinite (per chi non ha le sue)</option></select>` : ''}
     ${me?.user?.isAdmin ? `<span class="row" style="gap:8px"><button type="button" class="small" id="tgtest">📨 ${i18n.t('Invia riepilogo su Telegram')}</button><span id="tgmsg" class="mut"></span></span><br>` : ''}
@@ -494,6 +495,7 @@ async function settings(scope) {
     <div class="card"><h2>Stato</h2><table><tr><th>Versione</th><td>${esc(st.version)}</td></tr><tr><th>Avviato</th><td>${fmtD(st.startedAt)}</td></tr><tr><th>Push APNs</th><td>${st.push ? 'attivo' : 'non configurato'}</td></tr><tr><th>Lezioni seguite</th><td>${st.activeItems} in corso su ${st.items}</td></tr><tr><th>Indirizzo pubblico</th><td>${esc(st.publicUrl || '—')}</td></tr></table>
     <p><button class="small" id="tn">Invia notifica di prova ai miei dispositivi</button> <span id="tnm" class="mut"></span></p></div>`;
   i18n.bindPrefs();
+  if ($('#seccard')) securityCard($('#seccard'));
   let rules = s.openRules.slice();
   if (!ro && rules.length === 1) rules.unshift({ pattern: '', daysBefore: 3, hour: 5, minute: 0 });   // riga d'esempio da completare
   let classNames = [];
@@ -521,6 +523,31 @@ async function settings(scope) {
     try { await api('/settings' + q, { method: 'PUT', body: { followServerOpenTime: $('#fs').checked, openRules: rules.filter(r => r.pattern.trim()), leadMilliseconds: +$('#lead').value, burstSeconds: +$('#burst').value, pollSeconds: +$('#poll').value, nearPollSeconds: +$('#npoll').value, nearHours: +$('#nhours').value, daysAhead: +$('#days').value, priorityNotifications: $('#prio').checked } }); msg($('#m'), 'Impostazioni salvate.', true); } catch (e) { msg($('#m'), e.message); }
   });
   $('#tn').onclick = async () => { const r = await api('/devices/test-notification', { method: 'POST' }); $('#tnm').textContent = r.push ? `inviata a ${r.sent} dispositivi` : 'APNs non configurato'; };
+}
+
+/* ---------- livello di sicurezza (0.2.14, come in iCloud Control) ---------- */
+const SEC_ICON = {
+  ok: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  warn: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+};
+async function securityCard(el) {
+  let r;
+  try { r = await api('/security'); } catch (e) { el.innerHTML = `<h2>${i18n.t('Livello di sicurezza')}</h2><div class="msg err">${esc(e.message)}</div>`; return; }
+  const LV = { alto: 'Alto', medio: 'Medio', basso: 'Basso' };
+  const COL = { alto: 'ok', medio: 'warn', basso: 'err' };
+  const k = r.conteggi || {};
+  el.innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">🛡️ ${i18n.t('Livello di sicurezza')}</h2>
+      <span class="badge lv-${r.livello}">${i18n.t(LV[r.livello])} · ${r.punteggio}/100</span></div>
+    <details style="margin-top:6px"><summary class="mut" style="cursor:pointer">ⓘ ${i18n.t('Gateway, container e app iPhone')}</summary>
+      <p class="mut">${i18n.t("Un punteggio da 0 a 100 calcolato ogni volta da controlli sullo stato vero: utenti e accessi, prove sul codice del gateway, intestazioni delle risposte, permessi dei file con password e token, container (utente, base, privilegi, memoria), dispositivi collegati. Ogni controllo pesa da 1 a 3: a posto vale tutto, «attenzione» metà, «rischio» niente. Livello alto da 90, medio da 65; un rischio grave porta sempre a basso. Tocca una riga per il dettaglio e cosa fare.")}</p></details>
+    <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.punteggio}" aria-label="${i18n.t('Livello di sicurezza')}"><div style="width:${r.punteggio}%;background:var(--${COL[r.livello]})"></div></div>
+    <span class="mut" style="font-size:13px">${k.ok || 0} ${i18n.t('a posto')} · ${k.attenzione || 0} ${i18n.t('da migliorare')} · ${k.rischio || 0} ${i18n.t('a rischio')}</span>
+    ${(r.elencoAree || []).map(a => `<div class="sec-area">${i18n.t(a)} <span class="mut" style="font-weight:400">· ${r.aree[a]}/100</span></div>
+      ${r.controlli.filter(c => c.area === a).map(c => `<details class="sec-row"><summary><span class="st-${c.stato}" aria-hidden="true">${SEC_ICON[c.stato === 'ok' ? 'ok' : 'warn']}</span>
+        <span style="flex:1">${esc(i18n.t(c.titolo))}<span class="sr-only"> — ${esc(i18n.t(c.stato))}</span></span>${c.inArrivo ? `<span class="badge">${i18n.t('in arrivo')}</span>` : ''}<span class="mut">ⓘ</span></summary>
+        <div class="d">${esc(i18n.t(c.dettaglio))}${c.rimedio ? `<br><b>${i18n.t('Cosa fare:')}</b> ${esc(i18n.t(c.rimedio))}` : ''}</div></details>`).join('')}`).join('')}
+    <p class="mut" style="font-size:12px;margin-top:10px">${i18n.t('Calcolato')} ${fmtD(r.quando)} · ${i18n.t('versione')} ${esc(r.versione)} <button class="small" id="secrf">${i18n.t('Ricalcola')}</button></p>`;
+  $('#secrf').onclick = () => securityCard(el);
 }
 
 /* ---------- registro ---------- */

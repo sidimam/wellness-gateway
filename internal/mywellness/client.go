@@ -506,7 +506,7 @@ func (c *Client) Unbook(ctx context.Context, sess *Session, classID string, part
 // LeaveWaitingList esce dalla lista d'attesa. Esiti: Removed, UserNotInWaitingList, Failed.
 func (c *Client) LeaveWaitingList(ctx context.Context, sess *Session, classID string, partitionDate int) error {
 	body := map[string]any{"partitionDate": fmt.Sprint(partitionDate), "userId": sess.UserID}
-	data, resp, err := c.do(ctx, http.MethodPost, svcURL, "/core/calendarevent/"+classID+"/RemoveFromWaitingList", nil, body, sess)
+	data, resp, err := c.do(ctx, http.MethodPost, svcURL, "/core/calendarevent/"+url.PathEscape(classID)+"/RemoveFromWaitingList", nil, body, sess)
 	if err != nil {
 		return err
 	}

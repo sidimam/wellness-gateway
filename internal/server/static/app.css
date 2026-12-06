@@ -36,3 +36,11 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;bord
 .nick{font-size:13px;font-weight:400;color:var(--mut);margin-top:1px}.zoomable{cursor:zoom-in;display:inline-flex}.zoomable:hover .avatar{box-shadow:0 0 0 3px var(--teal)}
 dialog#zdlg{border:0;padding:0;background:transparent;max-width:min(92vw,720px);max-height:92vh;cursor:zoom-out}dialog#zdlg::backdrop{background:rgba(0,0,0,.8)}dialog#zdlg img{display:block;max-width:min(92vw,720px);max-height:92vh;border-radius:14px;object-fit:contain}
 .item.ended{opacity:.6}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:12px 0 6px}.meter>div{height:100%;border-radius:4px}
+.sec-area{font-weight:600;margin:16px 0 2px}.sec-row{border-bottom:1px solid var(--line)}
+.sec-row summary{display:flex;gap:10px;align-items:center;padding:9px 0;cursor:pointer;list-style:none}.sec-row summary::-webkit-details-marker{display:none}
+.sec-row .d{padding:0 0 10px 26px;font-size:14px;line-height:1.45}.st-ok{color:var(--ok);line-height:0}.st-attenzione{color:var(--warn);line-height:0}.st-rischio{color:var(--err);line-height:0}
+.badge.lv-alto{background:#dff5e6;color:#1c7a3a}.badge.lv-medio{background:#fff0d6;color:#9a5d00}.badge.lv-basso{background:#ffe0de;color:#a3241d}
+:root[data-theme=dark] .badge.lv-alto{background:#17422a;color:#9be3b3}:root[data-theme=dark] .badge.lv-medio{background:#4a3410;color:#ffd38a}:root[data-theme=dark] .badge.lv-basso{background:#4d1f1c;color:#ffb3ae}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .badge.lv-alto{background:#17422a;color:#9be3b3}:root:not([data-theme=light]) .badge.lv-medio{background:#4a3410;color:#ffd38a}:root:not([data-theme=light]) .badge.lv-basso{background:#4d1f1c;color:#ffb3ae}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

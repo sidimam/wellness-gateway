@@ -7,6 +7,7 @@
 | `CONFIG_DIR` | `/config` | State directory |
 | `PUBLIC_URL` | | Address shown in the walkthrough |
 | `TRUST_PROXY` | `false` | Trust `CF-Connecting-IP` / `X-Forwarded-For` |
+| `TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,172.16.0.0/12` | Networks those headers are believed from (cloudflared on a Docker network). Never add the LAN: anyone there could fake their address and bypass the login lockout |
 | `APNS_KEY_PATH` / `APNS_KEY_ID` / `APNS_TEAM_ID` / `APNS_BUNDLE_ID` / `APNS_PRODUCTION` | team `X5SR67A8AL`, bundle `com.sdimambro.wellness-booking`, production `true` | Push |
 | `WG_SECRET_KEY` | random in `secret.key` | Encryption passphrase |
 | `TELEGRAM_TOKEN` / `TELEGRAM_CHAT_ID` | empty (off) | Telegram bot (send only, no polling): booking ✅, free spot 🔔, waiting list, missed class ❌, second attempt, weekly limit, errors — always with the **user's name** — plus a daily summary |

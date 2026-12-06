@@ -4,10 +4,13 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -28,10 +31,49 @@ func env(k, def string) string {
 	return def
 }
 
+// tighten porta a 600 un file segreto leggibile da altri (la chiave APNs copiata in /config con 644). 0.2.14.
+func tighten(path string) {
+	if path == "" {
+		return
+	}
+	if st, err := os.Stat(path); err == nil && st.Mode().Perm()&0o077 != 0 {
+		if err := os.Chmod(path, 0o600); err != nil {
+			log.Printf("permessi di %s: %o (non riesco a portarli a 600: %v)", filepath.Base(path), st.Mode().Perm(), err)
+		} else {
+			log.Printf("permessi di %s portati da %o a 600", filepath.Base(path), st.Mode().Perm())
+		}
+	}
+}
+
+// healthcheck: GET /healthz sul proprio indirizzo (HEALTHCHECK del Dockerfile senza curl, 0.2.14).
+func healthcheck(listen string) int {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return 1
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	c := &http.Client{Timeout: 4 * time.Second}
+	resp, err := c.Get("http://" + net.JoinHostPort(host, port) + "/healthz")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
+}
+
 func main() {
 	log.SetFlags(log.Ldate | log.Ltime)
 	dataDir := env("CONFIG_DIR", "/config")
 	listen := env("LISTEN_ADDR", ":8585")
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck(listen))
+	}
 	trustProxy, _ := strconv.ParseBool(env("TRUST_PROXY", "false"))
 	publicURL := strings.TrimRight(env("PUBLIC_URL", ""), "/")
 
@@ -48,6 +90,7 @@ func main() {
 		BundleID: env("APNS_BUNDLE_ID", "com.sdimambro.wellness-booking"),
 	}
 	cfg.Production, _ = strconv.ParseBool(env("APNS_PRODUCTION", "true"))
+	tighten(cfg.KeyPath)
 	if cfg.Enabled() {
 		if push, err = apns.New(cfg); err != nil {
 			log.Printf("APNs disabilitato: %v", err)
@@ -75,6 +118,13 @@ func main() {
 		defer pdb.Close()
 	}
 	srv := server.New(st, eng, trustProxy, push != nil, publicURL)
+	if tp, err := server.ParseCIDRs(env("TRUSTED_PROXIES", server.DefaultTrustedProxies)); err != nil {
+		log.Fatalf("TRUSTED_PROXIES: %v", err)
+	} else {
+		srv.TrustedProxies = tp
+	}
+	srv.ConfigDir, srv.APNSKeyPath = dataDir, cfg.KeyPath
+	srv.HTTPTimeouts = server.HTTPTimeouts{ReadHeader: 10 * time.Second, Read: 30 * time.Second, Write: 120 * time.Second, Idle: 120 * time.Second}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -82,7 +132,10 @@ func main() {
 	go eng.RunPeople(ctx)
 	go eng.RunTelegramSummary(ctx)
 
-	hs := &http.Server{Addr: listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	// Timeout completi (0.2.14): prima c'era solo ReadHeaderTimeout. Write a 120 s perché una richiesta può fare più
+	// chiamate a mywellness da 15 s (login, lezioni, nomi dei soci).
+	t := srv.HTTPTimeouts
+	hs := &http.Server{Addr: listen, Handler: srv.Handler(), ReadHeaderTimeout: t.ReadHeader, ReadTimeout: t.Read, WriteTimeout: t.Write, IdleTimeout: t.Idle}
 	go func() {
 		log.Printf("wellness-gateway %s in ascolto su %s (dati in %s)", server.Version, listen, dataDir)
 		if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

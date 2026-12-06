@@ -4,6 +4,8 @@ package telegram
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -92,13 +94,38 @@ func (b *Bot) SendNow(ctx context.Context, text string) error {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := b.client.Do(req)
 	if err != nil {
-		return err
+		return b.Redact(err)
 	}
 	resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
 		return &httpError{resp.StatusCode}
 	}
 	return nil
+}
+
+// Redact toglie il token del bot dal testo di un errore: l'errore di rete di Go contiene l'URL
+// …/bot<token>/sendMessage, che finiva nel log del container e nella risposta all'amministratore (0.2.14, audit M3).
+func (b *Bot) Redact(err error) error {
+	if err == nil || b == nil || b.token == "" {
+		return err
+	}
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		err = fmt.Errorf("telegram: %s: %v", ue.Op, ue.Err) // senza URL
+	}
+	if msg := err.Error(); strings.Contains(msg, b.token) {
+		return errors.New(strings.ReplaceAll(msg, b.token, "<token>"))
+	}
+	return err
+}
+
+// SelfTest prova Redact con il token vero: un errore di rete come quello di net/http non deve più contenerlo.
+func (b *Bot) SelfTest() bool {
+	if b == nil || b.token == "" {
+		return true
+	}
+	e := &url.Error{Op: "Post", URL: b.base + "/bot" + b.token + "/sendMessage", Err: errors.New("dial tcp: i/o timeout")}
+	return !strings.Contains(b.Redact(e).Error(), b.token)
 }
 
 type httpError struct{ code int }

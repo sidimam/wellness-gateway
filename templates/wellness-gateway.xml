@@ -13,15 +13,21 @@
   <WebUI>http://[IP]:[PORT:8585]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/sidimam/wellness-gateway/main/templates/wellness-gateway.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/sidimam/wellness-gateway/main/assets/icon.png</Icon>
-  <ExtraParams>--health-cmd "curl -fsS http://127.0.0.1:8585/healthz || exit 1" --health-interval 30s</ExtraParams>
+  <ExtraParams>--security-opt no-new-privileges:true --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID --memory=256m</ExtraParams>
   <PostArgs/>
   <CPUset/>
   <DateInstalled/>
   <DonateText/>
   <DonateLink/>
   <Beta>False</Beta>
-  <Date>2026-10-04</Date>
-  <Changes>### 2026-11-02 (v0.2.12)
+  <Date>2026-12-06</Date>
+  <Changes>### 2026-12-06 (v0.2.14)
+- Security: Alpine 3.24 base, proxy headers believed only from Docker networks (TRUSTED_PROXIES), login lockout per username too, members isolated per club, Telegram token kept out of errors, full HTTP timeouts. Security level card in Settings. Extra Parameters: no curl healthcheck (the image has its own), no-new-privileges, minimal capabilities, 256 MB memory.
+
+### 2026-11-05 (v0.2.13)
+- Telegram messages start with WELLNESS: (TELEGRAM_PREFIX).
+
+### 2026-11-02 (v0.2.12)
 - Reformer at 07:00 only, no booking attempts before the reported opening, no "session expired" messages on Telegram.
 
 ### 2026-10-31 (v0.2.11)
@@ -128,6 +134,7 @@
   <Config Name="Gateway data" Target="/config" Default="/mnt/user/appdata/wellness-gateway" Mode="rw" Description="State, encrypted mywellness credentials, log, APNs key." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/wellness-gateway</Config>
   <Config Name="Public URL" Target="PUBLIC_URL" Default="" Mode="" Description="Address the iOS app uses from outside (e.g. https://booking.example.com). Shown in the walkthrough." Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Config Name="Trust proxy headers" Target="TRUST_PROXY" Default="true" Mode="" Description="true when behind Cloudflare Tunnel or a reverse proxy (client IP for login rate limiting)." Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
+  <Config Name="Trusted proxies" Target="TRUSTED_PROXIES" Default="127.0.0.0/8,::1/128,172.16.0.0/12" Mode="" Description="Networks whose CF-Connecting-IP / X-Forwarded-For headers are believed (cloudflared on a Docker network). Never add the LAN." Type="Variable" Display="advanced" Required="false" Mask="false">127.0.0.0/8,::1/128,172.16.0.0/12</Config>
   <Config Name="APNs key path" Target="APNS_KEY_PATH" Default="/config/AuthKey_APNS.p8" Mode="" Description="Path (inside the container) of the APNs .p8 key. Leave empty to disable push." Type="Variable" Display="always" Required="false" Mask="false">/config/AuthKey_APNS.p8</Config>
   <Config Name="APNs key id" Target="APNS_KEY_ID" Default="" Mode="" Description="10-character key id from developer.apple.com → Keys." Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="APNs team id" Target="APNS_TEAM_ID" Default="X5SR67A8AL" Mode="" Description="Apple Developer team id." Type="Variable" Display="advanced" Required="false" Mask="false">X5SR67A8AL</Config>

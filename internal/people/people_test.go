@@ -46,7 +46,7 @@ func TestNames(t *testing.T) {
 	if err := d.RecordParticipants(ctx, meta, parts); err != nil {
 		t.Fatal(err)
 	}
-	m, _, _, err := d.Member(ctx, "a")
+	m, _, _, err := d.Member(ctx, "a", []string{"f1"})
 	if err != nil || m.FirstName != "" || m.LastName != "" || !m.Private {
 		t.Fatalf("privato: %+v %v", m, err)
 	}
@@ -60,7 +60,7 @@ func TestClassParticipantsEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.Close()
-	ms, _, err := d.ClassParticipants(ctx, "nessuna", 20261130)
+	ms, _, err := d.ClassParticipants(ctx, "nessuna", 20261130, []string{"f1"})
 	if err != nil {
 		t.Fatal(err)
 	}

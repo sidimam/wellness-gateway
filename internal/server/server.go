@@ -36,19 +36,81 @@ type Server struct {
 	TrustProxy bool
 	PushOn     bool
 	PublicURL  string
+	// TrustedProxies: da quali indirizzi si credono CF-Connecting-IP / X-Forwarded-For (0.2.14, audit M1). Prima si
+	// credevano da chiunque: dalla LAN bastava cambiare l'header per avere tentativi di login illimitati.
+	TrustedProxies []*net.IPNet
+	// HTTPTimeouts: i timeout del server HTTP impostati in main (per l'indicatore di sicurezza).
+	HTTPTimeouts HTTPTimeouts
+	// ConfigDir: cartella dei dati (per i permessi dei file nell'indicatore di sicurezza).
+	ConfigDir string
+	// APNSKeyPath: file .p8 della chiave APNs (permessi nell'indicatore di sicurezza).
+	APNSKeyPath string
 
-	mu       sync.Mutex
-	failures map[string]*loginFail
+	mu        sync.Mutex
+	failures  map[string]*loginFail // per indirizzo
+	userFails map[string]*loginFail // per nome utente (0.2.14)
+	proxy     proxySeen
+}
+
+// HTTPTimeouts riassume i timeout di http.Server.
+type HTTPTimeouts struct {
+	ReadHeader, Read, Write, Idle time.Duration
 }
 
 type loginFail struct {
 	count int
 	until time.Time
+	last  time.Time
+}
+
+// proxySeen: da dove arrivano le richieste con un header del proxy (per l'indicatore di sicurezza).
+type proxySeen struct {
+	trustedPeer string // ultimo proxy fidato (cloudflared)
+	trustedAt   time.Time
+	ignoredPeer string // ultimo indirizzo non fidato che ha mandato un header del proxy (ignorato)
+	ignoredAt   time.Time
+	ignored     int
+}
+
+const (
+	ipFailLimit    = 5                // errori per indirizzo prima del blocco
+	userFailLimit  = 10               // errori per nome utente prima del blocco (da più indirizzi)
+	failLock       = 15 * time.Minute // durata del blocco e finestra in cui si contano gli errori
+	maxFailEntries = 10000            // tetto alle mappe dei tentativi
+)
+
+// DefaultTrustedProxies: loopback e reti Docker (cloudflared gira in un container sul bridge di Unraid).
+const DefaultTrustedProxies = "127.0.0.0/8,::1/128,172.16.0.0/12"
+
+// ParseCIDRs legge un elenco di reti separate da virgole (un indirizzo singolo vale /32 o /128).
+func ParseCIDRs(list string) ([]*net.IPNet, error) {
+	var out []*net.IPNet
+	for _, f := range strings.Split(list, ",") {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		if !strings.Contains(f, "/") {
+			if ip := net.ParseIP(f); ip != nil && ip.To4() != nil {
+				f += "/32"
+			} else {
+				f += "/128"
+			}
+		}
+		_, n, err := net.ParseCIDR(f)
+		if err != nil {
+			return nil, fmt.Errorf("rete non valida %q: %w", f, err)
+		}
+		out = append(out, n)
+	}
+	return out, nil
 }
 
 // New crea il server.
 func New(st *store.Store, eng *engine.Engine, trustProxy, pushOn bool, publicURL string) *Server {
-	return &Server{Store: st, Engine: eng, TrustProxy: trustProxy, PushOn: pushOn, PublicURL: publicURL, failures: map[string]*loginFail{}}
+	tp, _ := ParseCIDRs(DefaultTrustedProxies)
+	return &Server{Store: st, Engine: eng, TrustProxy: trustProxy, PushOn: pushOn, PublicURL: publicURL, TrustedProxies: tp,
+		failures: map[string]*loginFail{}, userFails: map[string]*loginFail{}}
 }
 
 type ctxKey int
@@ -146,6 +208,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/settings", auth(s.putSettings))      // personali (tutti) o predefinite (?scope=default, admin)
 	mux.HandleFunc("DELETE /api/v1/settings", auth(s.resetSettings)) // torna alle predefinite
 	mux.HandleFunc("GET /api/v1/log", auth(s.getLog))
+	mux.HandleFunc("GET /api/v1/security", auth(s.security)) // livello di sicurezza (amministratori, anche dall'app)
 
 	mux.HandleFunc("GET /api/v1/users", admin(s.listUsers))
 	mux.HandleFunc("POST /api/v1/users", admin(s.addUser))
@@ -207,23 +270,98 @@ func accessLog(next http.Handler) http.Handler {
 	})
 }
 
+// clientIP: l'indirizzo del client. Gli header del proxy contano solo se la connessione arriva da un proxy fidato
+// (TrustedProxies); altrimenti vale l'indirizzo della connessione.
 func (s *Server) clientIP(r *http.Request) string {
-	if s.TrustProxy {
-		if v := r.Header.Get("CF-Connecting-IP"); v != "" {
-			return v
+	ip, peer, hadHeader, trusted := proxiedIP(s.TrustProxy, s.TrustedProxies, r.RemoteAddr, r.Header)
+	if hadHeader {
+		s.mu.Lock()
+		if trusted {
+			s.proxy.trustedPeer, s.proxy.trustedAt = peer, time.Now()
+		} else {
+			s.proxy.ignoredPeer, s.proxy.ignoredAt = peer, time.Now()
+			s.proxy.ignored++
 		}
-		if v := r.Header.Get("X-Forwarded-For"); v != "" {
-			return strings.TrimSpace(strings.Split(v, ",")[0])
-		}
-		if v := r.Header.Get("X-Real-IP"); v != "" {
-			return v
-		}
+		s.mu.Unlock()
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	return ip
+}
+
+// proxiedIP è la regola senza effetti collaterali (la usa anche l'indicatore di sicurezza per provarla): con
+// trustProxy e connessione da una rete fidata vale CF-Connecting-IP, poi X-Forwarded-For, poi X-Real-IP.
+func proxiedIP(trustProxy bool, nets []*net.IPNet, remoteAddr string, h http.Header) (ip, peer string, hadHeader, trusted bool) {
+	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = remoteAddr
 	}
-	return host
+	if !trustProxy {
+		return host, host, false, false
+	}
+	fwd := h.Get("CF-Connecting-IP")
+	if fwd == "" {
+		if v := h.Get("X-Forwarded-For"); v != "" {
+			fwd = strings.TrimSpace(strings.Split(v, ",")[0])
+		}
+	}
+	if fwd == "" {
+		fwd = h.Get("X-Real-IP")
+	}
+	if fwd == "" {
+		return host, host, false, false
+	}
+	trusted = inNets(nets, host)
+	if trusted {
+		return strings.TrimSpace(fwd), host, true, true
+	}
+	return host, host, true, false
+}
+
+func inNets(nets []*net.IPNet, host string) bool {
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	for _, n := range nets {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// locked: true se la chiave è bloccata (errori recenti oltre il limite).
+func locked(m map[string]*loginFail, key string, now time.Time) bool {
+	f, ok := m[key]
+	return ok && now.Before(f.until)
+}
+
+// fail conta un errore per la chiave; oltre limit blocca per failLock. Gli errori più vecchi di failLock non contano.
+func fail(m map[string]*loginFail, key string, limit int, now time.Time) {
+	if len(m) >= maxFailEntries {
+		for k, f := range m {
+			if now.After(f.until) && now.Sub(f.last) > failLock {
+				delete(m, k)
+			}
+		}
+		if len(m) >= maxFailEntries { // ancora pieno: si tengono solo i blocchi in corso
+			for k, f := range m {
+				if now.After(f.until) {
+					delete(m, k)
+				}
+			}
+		}
+	}
+	f := m[key]
+	if f == nil || now.Sub(f.last) > failLock {
+		f = &loginFail{}
+		m[key] = f
+	}
+	f.count++
+	f.last = now
+	if f.count >= limit {
+		f.until = now.Add(failLock)
+		f.count = 0
+	}
 }
 
 // ---- helpers
@@ -263,11 +401,15 @@ func (s *Server) authenticate(r *http.Request) (principal, bool) {
 			}
 		}
 	})
-	if found && time.Since(p.device.LastSeen) > time.Minute {
+	build := appBuild(r.UserAgent())
+	if found && (time.Since(p.device.LastSeen) > time.Minute || (build > 0 && build != p.device.AppBuild)) {
 		_ = s.Store.Update(func(st *model.State) error {
 			for i := range st.Devices {
 				if st.Devices[i].Token == tok {
 					st.Devices[i].LastSeen = time.Now()
+					if build > 0 {
+						st.Devices[i].AppBuild = build
+					}
 				}
 			}
 			return nil
@@ -344,14 +486,6 @@ func (s *Server) issueDevice(userID, name string) string {
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
-	s.mu.Lock()
-	if f, ok := s.failures[ip]; ok && time.Now().Before(f.until) {
-		s.mu.Unlock()
-		w.Header().Set("Retry-After", "900")
-		writeErr(w, 429, "troppi tentativi: riprova tra 15 minuti")
-		return
-	}
-	s.mu.Unlock()
 	var in struct {
 		Username, Password, DeviceName string
 		SelfOnly                       bool // app iOS: isolamento per utente anche se amministratore
@@ -360,6 +494,15 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "richiesta non valida")
 		return
 	}
+	uname := strings.ToLower(strings.TrimSpace(in.Username))
+	s.mu.Lock()
+	if locked(s.failures, ip, time.Now()) || locked(s.userFails, uname, time.Now()) {
+		s.mu.Unlock()
+		w.Header().Set("Retry-After", "900")
+		writeErr(w, 429, "troppi tentativi: riprova tra 15 minuti")
+		return
+	}
+	s.mu.Unlock()
 	var user *model.User
 	s.Store.Read(func(st *model.State) {
 		for _, u := range st.Users {
@@ -371,15 +514,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	})
 	if user == nil {
 		s.mu.Lock()
-		f := s.failures[ip]
-		if f == nil {
-			f = &loginFail{}
-			s.failures[ip] = f
-		}
-		f.count++
-		if f.count >= 5 {
-			f.until = time.Now().Add(15 * time.Minute)
-			f.count = 0
+		now := time.Now()
+		fail(s.failures, ip, ipFailLimit, now)
+		if uname != "" {
+			fail(s.userFails, uname, userFailLimit, now)
 		}
 		s.mu.Unlock()
 		writeErr(w, 401, "credenziali non valide")
@@ -387,6 +525,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	delete(s.failures, ip)
+	delete(s.userFails, uname)
 	s.mu.Unlock()
 	name := in.DeviceName
 	if name == "" {
@@ -479,12 +618,17 @@ func (s *Server) testNotification(w http.ResponseWriter, r *http.Request, p prin
 func (s *Server) status(w http.ResponseWriter, r *http.Request, p principal) {
 	var profiles, items, active int
 	s.Store.Read(func(st *model.State) {
+		vis := map[string]bool{}
 		for _, pr := range st.Profiles {
 			if engine.Visible(pr, p.user.ID, p.seesAll()) {
 				profiles++
+				vis[pr.ID] = true
 			}
 		}
 		for _, it := range st.Items {
+			if !vis[it.ProfileID] { // solo le lezioni dei profili visibili (0.2.14)
+				continue
+			}
 			items++
 			if !it.State.Terminal() {
 				active++
@@ -1188,6 +1332,9 @@ func (s *Server) getLog(w http.ResponseWriter, r *http.Request, p principal) {
 			if l.ProfileID != "" && !vis[l.ProfileID] {
 				continue
 			}
+			if l.ProfileID == "" && !p.seesAll() { // righe generali (utenti, email, avvio): solo all'amministratore (0.2.14)
+				continue
+			}
 			if pid != "" && l.ProfileID != pid {
 				continue
 			}
@@ -1476,10 +1623,12 @@ func (s *Server) classParticipants(w http.ResponseWriter, r *http.Request, p pri
 		return
 	}
 	id := r.PathValue("id")
-	if _, ok := s.visibleProfile(p, id); !ok {
+	prof, ok := s.visibleProfile(p, id)
+	if !ok {
 		writeErr(w, 404, "profilo non trovato")
 		return
 	}
+	facs := []string{prof.FacilityID} // solo le lezioni del centro di quel profilo (0.2.14)
 	classID := r.PathValue("classId")
 	date, _ := strconv.Atoi(r.PathValue("date"))
 	if classID == "" || date == 0 {
@@ -1492,14 +1641,14 @@ func (s *Server) classParticipants(w http.ResponseWriter, r *http.Request, p pri
 			liveErr = err.Error()
 		}
 	}
-	members, observed, err := s.Engine.People.ClassParticipants(r.Context(), classID, date)
+	members, observed, err := s.Engine.People.ClassParticipants(r.Context(), classID, date, facs)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
 	if missing := namelessIDs(members); len(missing) > 0 {
 		if s.Engine.FillNames(r.Context(), id, missing) == nil {
-			members, observed, _ = s.Engine.People.ClassParticipants(r.Context(), classID, date)
+			members, observed, _ = s.Engine.People.ClassParticipants(r.Context(), classID, date, facs)
 		}
 	}
 	writeJSON(w, 200, map[string]any{"participants": members, "observedAt": observed, "liveError": liveErr})
@@ -1530,14 +1679,15 @@ func (s *Server) peopleMember(w http.ResponseWriter, r *http.Request, p principa
 	if !s.peopleReady(w) {
 		return
 	}
-	m, att, lb, err := s.Engine.People.Member(r.Context(), r.PathValue("id"))
+	facs := s.facilitiesOf(p) // solo i soci dei centri dei profili visibili (0.2.14, audit M2)
+	m, att, lb, err := s.Engine.People.Member(r.Context(), r.PathValue("id"), facs)
 	if err != nil {
 		writeErr(w, 404, "socio non trovato")
 		return
 	}
 	if pid := s.nameProfile(p); pid != "" && len(namelessIDs([]people.MemberView{*m})) > 0 {
 		if s.Engine.FillNames(r.Context(), pid, []string{m.ID}) == nil {
-			if m2, att2, lb2, err := s.Engine.People.Member(r.Context(), m.ID); err == nil {
+			if m2, att2, lb2, err := s.Engine.People.Member(r.Context(), m.ID, facs); err == nil {
 				m, att, lb = m2, att2, lb2
 			}
 		}

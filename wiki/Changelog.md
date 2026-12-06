@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.2.14 (2026-12-06)
+Security fixes from the 5/12 audit and a **security level** in Settings.
+- **Base image**: `alpine:3.20` (end of life since April 2026, musl HIGH CVE) → `alpine:3.24` pinned by digest (supported until 1 June 2028). No curl in the image: the `HEALTHCHECK` runs `wellness-gateway healthcheck`. CI on Go 1.26.
+- **Login lockout can no longer be bypassed from the LAN**: proxy headers (`CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP`) count only when the connection comes from `TRUSTED_PROXIES` (default `127.0.0.0/8,::1/128,172.16.0.0/12`, loopback and Docker networks where cloudflared runs). New lockout per username too (10 failures in 15 minutes from any address); bounded failure maps.
+- **Members isolated per club**: member lists, stats, member cards and class participants are always filtered by the clubs of the profiles you can see; no visible club → no members (before: everyone). Stats attendance count fixed. `people.db` is 0600.
+- **Telegram token kept out of errors** (log and the admin's test button).
+- Full HTTP timeouts (read 30 s, write 120 s, idle 120 s); `classID` escaped in RemoveFromWaitingList; general log lines and status counts limited to what the user can see; APNs key set to 0600 at start-up; two inline `onclick` handlers blocked by the CSP replaced.
+- **Security level** (`GET /api/v1/security`, Settings card for administrators): score 0–100, areas Gateway / Container / iPhone app, details and remedies — see [Security](Security).
+- **Unraid template**: Extra Parameters without the curl health command (it would fail on the new image) and with `--security-opt no-new-privileges:true --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID --memory=256m`; new `TRUSTED_PROXIES` entry.
+
+## Unreleased (2026-11-30, no new image, commit 2ff7e78)
+- Docs: README and Installation point to the iOS app's **Headers** page (since app build 26) for the Cloudflare Access service token.
+- **Mock API aligned with the iOS app**: `scripts/mockui.py` now returns every field the app decodes. Three responses were incomplete (`tracked` of a class, `priorityNotifications` in `/settings`, `facilityId`/`trend` in `/people/leaderboard`), so the app in the simulator showed "Non è stato possibile leggere i dati perché non sono presenti" (Swift's error for a missing field). The real gateway was not affected; the container is unchanged (v0.2.13).
+- New test: a class without recorded participants returns `"participants": []`, never `null`.
+
 ## v0.2.13 (2026-11-05)
 - **Telegram messages start with `WELLNESS:`** so the sender is clear in the family chat, where Home Assistant, Unraid, Proxmox, Uptime Kuma and iCloud Dashboard also write. Change it with `TELEGRAM_PREFIX` (empty = no prefix). Nothing else changes.
 

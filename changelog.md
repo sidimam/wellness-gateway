@@ -4,6 +4,48 @@ Una voce per ogni modifica, la più recente in alto, raggruppate per giorno. Ser
 senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, perché, dove, come è stato provato).
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
+## 2026-12-06
+- **v0.2.14: sicurezza (audit del 5/12) e indicatore «Livello di sicurezza»** (richiesta «ok parti e nelle impostazioni
+  metti un indicatore di security posture come hai fatto per icloud controll», sul piano di
+  `RepoCasa/docs/sicurezza/sessioni/wellness.md`).
+  - **Base**: `alpine:3.20` (fuori supporto da aprile 2026, CVE HIGH di musl) → `alpine:3.24` fissata per digest
+    (supportata fino al 1/6/2028; la 3.25 era uscita da due giorni). Niente più curl nell'immagine: l'HEALTHCHECK è
+    `wellness-gateway healthcheck` (GET /healthz in 4 s). CI su Go 1.26 come `go.mod` (`docker.yml`).
+  - **M1, blocco del login**: `CF-Connecting-IP`/`X-Forwarded-For`/`X-Real-IP` contano solo se la connessione arriva da
+    `TRUSTED_PROXIES` (nuova variabile, predefinita `127.0.0.0/8,::1/128,172.16.0.0/12`: loopback e reti Docker, dove
+    gira cloudflared). Prima dalla LAN bastava cambiare l'header per tentativi illimitati. Nuovo blocco anche per nome
+    utente (10 errori in 15 minuti, da qualunque indirizzo); mappe dei tentativi con tetto (10.000) e finestra di 15
+    minuti. `proxiedIP` è la regola senza effetti collaterali, provata anche dall'indicatore.
+  - **M2, soci**: `Members`, `Stats`, `Member` e `ClassParticipants` filtrano sempre per i centri visibili; con nessun
+    centro restituiscono 0 righe (prima: tutti i soci di tutti i centri). `peopleMember` non apre più un socio di un
+    altro centro; partecipanti di una lezione solo del centro del profilo. Corretto anche `Stats`, che contava le
+    presenze con `c.1=1`. `people.db` (e -wal, -shm) a 600.
+  - **M3, Telegram**: gli errori di invio non contengono più l'URL `…/bot<token>/…` (log e risposta del pulsante di prova).
+  - **Altro**: timeout HTTP completi (lettura 30 s, scrittura 120 s, inattività 120 s); `url.PathEscape` sul classID di
+    RemoveFromWaitingList; registro senza profilo e `status` limitati a ciò che l'utente vede; la chiave APNs viene
+    portata a 600 all'avvio se era leggibile da altri; i due `onclick` inline bloccati dalla CSP (link «Profili» della
+    pagina senza profili, «Chiudi» dell'errore nella scheda socio) sostituiti con gestori JS.
+  - **Livello di sicurezza** (`internal/posture`, `internal/server/security.go`, `GET /api/v1/security`, solo
+    amministratori, anche dall'app): punteggio 0–100 pesato come iCloud Control (alto da 90, medio da 65, un rischio di
+    peso 3 porta a basso), aree Gateway, Container e App iPhone, dettaglio e rimedio per ogni controllo. I fatti sono
+    veri: prova della regola del proxy con un indirizzo LAN, prova del blocco per nome utente, header di una richiesta
+    vera, ricerca dei soci senza centri, prova della redazione col token vero, chiave (env o file), token in chiaro in
+    `state.json` riletto dal disco, permessi dei file, `/proc/self/status` (NoNewPrivs, CapBnd), limite di memoria del
+    cgroup, `/etc/alpine-release` contro la tabella di fine supporto, dispositivi non visti da 60 giorni, build
+    dell'app dallo User-Agent (`appBuild` del dispositivo; build 27 = Keychain e Siri più sicuri). Scheda nelle
+    Impostazioni della web UI (tradotta nelle 5 lingue), risposta d'esempio nel mock.
+  - **Template Unraid**: Extra Parameters senza `--health-cmd curl` (con l'immagine nuova sarebbe fallito) e con
+    `--security-opt no-new-privileges:true --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID
+    --memory=256m`; nuova voce `TRUSTED_PROXIES`. Stesse opzioni in `docker-compose.yml`.
+  - Prove: `go test ./...` (nuovi test: proxy fidati, blocco per indirizzo e per nome con PBKDF2 vero, tetto delle
+    mappe, isolamento dei soci, redazione del token con un errore di rete vero, build dallo User-Agent, endpoint
+    solo admin, punteggi e parser dell'indicatore) anche con `-race`; `go vet`, `gofmt`. Immagine costruita in Docker
+    sul Mac e avviata due volte: senza opzioni (88/100 «medio», 5 da migliorare) e con le opzioni del template
+    (93/100 «alto»: restano chiave in `secret.key` e token in chiaro, cioè la 0.2.15); healthy col nuovo healthcheck,
+    Alpine 3.24.4, CapBnd `c1`, NoNewPrivs 1, memoria 256 MiB, permessi di `people.db-wal` corretti all'avvio su dati
+    esistenti, chiave APNs 644 → 600. Scheda provata nel browser sul gateway in Docker (italiano e inglese, chiaro e
+    scuro, larghezza telefono, dettaglio di una riga, «Ricalcola»), link «Profili» della pagina senza profili.
+
 ## 2026-11-30
 - **README**: la sezione Cloudflare Access indica dove l'app iOS mette il service token (Altro › Header o il modulo «Collega al
   gateway») invece del vecchio «Altro › Server di casa». Nella wiki `Installation.md` tolto il rimando a «Connessione tramite

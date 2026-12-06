@@ -252,6 +252,41 @@
   T['Mostra password'] = ['Show password', 'Mostrar contraseña', 'Afficher le mot de passe', 'Passwort anzeigen'];
   T['Nascondi password'] = ['Hide password', 'Ocultar contraseña', 'Masquer le mot de passe', 'Passwort verbergen'];
   T['Aspetto e lingua'] = ['Appearance and language', 'Aspecto e idioma', 'Apparence et langue', 'Darstellung und Sprache'];
+  // livello di sicurezza (0.2.14)
+  Object.assign(T, {
+    'Livello di sicurezza': ['Security level', 'Nivel de seguridad', 'Niveau de sécurité', 'Sicherheitsniveau'],
+    'Calcolo in corso…': ['Calculating…', 'Calculando…', 'Calcul en cours…', 'Wird berechnet…'],
+    'Gateway, container e app iPhone': ['Gateway, container and iPhone app', 'Gateway, contenedor y app de iPhone', 'Gateway, conteneur et app iPhone', 'Gateway, Container und iPhone-App'],
+    "Un punteggio da 0 a 100 calcolato ogni volta da controlli sullo stato vero: utenti e accessi, prove sul codice del gateway, intestazioni delle risposte, permessi dei file con password e token, container (utente, base, privilegi, memoria), dispositivi collegati. Ogni controllo pesa da 1 a 3: a posto vale tutto, «attenzione» metà, «rischio» niente. Livello alto da 90, medio da 65; un rischio grave porta sempre a basso. Tocca una riga per il dettaglio e cosa fare.": [
+      'A score from 0 to 100, recalculated each time from checks on the real state: users and sign-in, tests on the gateway code, response headers, permissions of the files holding passwords and tokens, container (user, base image, privileges, memory), connected devices. Each check weighs 1 to 3: OK counts fully, "warning" half, "risk" nothing. High from 90, medium from 65; a serious risk always means low. Tap a row for details and what to do.',
+      'Una puntuación de 0 a 100 calculada cada vez con comprobaciones sobre el estado real: usuarios y accesos, pruebas del código del gateway, cabeceras de las respuestas, permisos de los archivos con contraseñas y tokens, contenedor (usuario, imagen base, privilegios, memoria), dispositivos conectados. Cada comprobación pesa de 1 a 3: correcto vale todo, «atención» la mitad, «riesgo» nada. Alto desde 90, medio desde 65; un riesgo grave siempre da bajo. Toca una fila para ver el detalle y qué hacer.',
+      'Un score de 0 à 100 recalculé à chaque fois à partir de contrôles sur l\'état réel : utilisateurs et accès, tests du code du gateway, en-têtes des réponses, permissions des fichiers contenant mots de passe et jetons, conteneur (utilisateur, image de base, privilèges, mémoire), appareils connectés. Chaque contrôle pèse de 1 à 3 : correct compte entièrement, « attention » à moitié, « risque » rien. Élevé dès 90, moyen dès 65 ; un risque grave donne toujours faible. Touchez une ligne pour le détail et quoi faire.',
+      'Ein Wert von 0 bis 100, jedes Mal aus Prüfungen des echten Zustands berechnet: Benutzer und Anmeldung, Tests des Gateway-Codes, Antwort-Header, Rechte der Dateien mit Passwörtern und Tokens, Container (Benutzer, Basis-Image, Rechte, Speicher), verbundene Geräte. Jede Prüfung wiegt 1 bis 3: in Ordnung zählt voll, „Achtung“ halb, „Risiko“ nichts. Hoch ab 90, mittel ab 65; ein schweres Risiko ergibt immer niedrig. Tippe auf eine Zeile für Details und Abhilfe.'],
+    'Alto': ['High', 'Alto', 'Élevé', 'Hoch'], 'Medio': ['Medium', 'Medio', 'Moyen', 'Mittel'], 'Basso': ['Low', 'Bajo', 'Faible', 'Niedrig'],
+    'a posto': ['OK', 'correctos', 'corrects', 'in Ordnung'], 'da migliorare': ['to improve', 'a mejorar', 'à améliorer', 'zu verbessern'], 'a rischio': ['at risk', 'en riesgo', 'à risque', 'mit Risiko'],
+    'ok': ['OK', 'correcto', 'correct', 'in Ordnung'], 'attenzione': ['warning', 'atención', 'attention', 'Achtung'], 'rischio': ['risk', 'riesgo', 'risque', 'Risiko'],
+    'App iPhone': ['iPhone app', 'App de iPhone', 'App iPhone', 'iPhone-App'],
+    'in arrivo': ['coming', 'en camino', 'à venir', 'kommt'], 'Cosa fare:': ['What to do:', 'Qué hacer:', 'Quoi faire :', 'Abhilfe:'],
+    'Calcolato': ['Calculated', 'Calculado', 'Calculé', 'Berechnet'], 'versione': ['version', 'versión', 'version', 'Version'], 'Ricalcola': ['Recalculate', 'Recalcular', 'Recalculer', 'Neu berechnen'],
+    'Configurazione iniziale chiusa': ['Initial setup closed', 'Configuración inicial cerrada', 'Configuration initiale fermée', 'Ersteinrichtung geschlossen'],
+    'Blocco dei tentativi di accesso': ['Sign-in attempt lockout', 'Bloqueo de intentos de acceso', 'Blocage des tentatives de connexion', 'Sperre bei Anmeldeversuchen'],
+    'Header di sicurezza e CSP': ['Security headers and CSP', 'Cabeceras de seguridad y CSP', 'En-têtes de sécurité et CSP', 'Sicherheits-Header und CSP'],
+    'Timeout delle connessioni': ['Connection timeouts', 'Tiempos de espera de las conexiones', 'Délais des connexions', 'Verbindungs-Timeouts'],
+    'Soci visibili solo ai centri dei propri profili': ['Members visible only for your own profiles\' clubs', 'Socios visibles solo para los centros de tus perfiles', 'Membres visibles uniquement pour les clubs de vos profils', 'Mitglieder nur für die Studios der eigenen Profile sichtbar'],
+    'Token del bot Telegram fuori da log e risposte': ['Telegram bot token kept out of logs and responses', 'Token del bot de Telegram fuera de registros y respuestas', 'Jeton du bot Telegram absent des journaux et réponses', 'Telegram-Bot-Token nicht in Protokollen und Antworten'],
+    'Chiave di cifratura delle password mywellness': ['Encryption key for mywellness passwords', 'Clave de cifrado de las contraseñas mywellness', 'Clé de chiffrement des mots de passe mywellness', 'Schlüssel für die mywellness-Passwörter'],
+    'Token dei dispositivi salvati come impronta': ['Device tokens stored as hashes', 'Tokens de los dispositivos guardados como hash', 'Jetons des appareils stockés sous forme d\'empreinte', 'Geräte-Tokens als Hash gespeichert'],
+    'Sessioni mywellness cifrate': ['Encrypted mywellness sessions', 'Sesiones mywellness cifradas', 'Sessions mywellness chiffrées', 'Verschlüsselte mywellness-Sitzungen'],
+    'Permessi dei file in /config': ['Permissions of the files in /config', 'Permisos de los archivos en /config', 'Permissions des fichiers dans /config', 'Rechte der Dateien in /config'],
+    'Gira senza privilegi di root': ['Runs without root privileges', 'Funciona sin privilegios de root', 'Tourne sans privilèges root', 'Läuft ohne Root-Rechte'],
+    'Immagine base supportata': ['Supported base image', 'Imagen base con soporte', 'Image de base prise en charge', 'Unterstütztes Basis-Image'],
+    'Niente nuovi privilegi (no-new-privileges)': ['No new privileges (no-new-privileges)', 'Sin nuevos privilegios (no-new-privileges)', 'Pas de nouveaux privilèges (no-new-privileges)', 'Keine neuen Rechte (no-new-privileges)'],
+    'Solo le capability necessarie': ['Only the capabilities it needs', 'Solo las capabilities necesarias', 'Seulement les capabilities nécessaires', 'Nur die nötigen Capabilities'],
+    'Limite di memoria': ['Memory limit', 'Límite de memoria', 'Limite de mémoire', 'Speicherlimit'],
+    'Dispositivi collegati in uso': ['Connected devices in use', 'Dispositivos conectados en uso', 'Appareils connectés utilisés', 'Verbundene Geräte in Gebrauch'],
+    'App aggiornata': ['App up to date', 'App actualizada', 'App à jour', 'App aktuell'],
+    'Chiave delle notifiche push protetta': ['Push notification key protected', 'Clave de las notificaciones push protegida', 'Clé des notifications push protégée', 'Push-Schlüssel geschützt'],
+  });
   T['Valgono per questo browser.'] = ['They apply to this browser.', 'Valen para este navegador.', 'Ils s\'appliquent à ce navigateur.', 'Gelten für diesen Browser.'];
 
   function bindPrefs() {

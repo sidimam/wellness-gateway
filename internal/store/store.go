@@ -24,6 +24,9 @@ type Store struct {
 	path  string
 	key   []byte
 	state model.State
+
+	keySource string // "env" (WG_SECRET_KEY) o "file" (secret.key): per l'indicatore di sicurezza
+	keyEnvLen int
 }
 
 // Open carica (o crea) lo stato nella cartella dati. La chiave di cifratura dei segreti è letta da
@@ -36,7 +39,10 @@ func Open(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dir, "state.json"), key: key}
+	s := &Store{path: filepath.Join(dir, "state.json"), key: key, keySource: "file"}
+	if env := os.Getenv("WG_SECRET_KEY"); env != "" {
+		s.keySource, s.keyEnvLen = "env", len(env)
+	}
 	data, err := os.ReadFile(s.path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -189,6 +195,49 @@ func (s *Store) unmarshal(data []byte) error {
 		s.state.Profiles = append(s.state.Profiles, pr.Profile)
 	}
 	return nil
+}
+
+// KeyInfo dice da dove viene la chiave di cifratura: "env" (con la lunghezza della frase) o "file".
+func (s *Store) KeyInfo() (source string, envLen int) { return s.keySource, s.keyEnvLen }
+
+// Path è il percorso di state.json.
+func (s *Store) Path() string { return s.path }
+
+// AtRest rilegge state.json dal disco e conta i segreti salvati in chiaro: token dei dispositivi uguali al Bearer che
+// usano (quindi riutilizzabili da chi copia il file) e sessioni mywellness uguali a quelle in uso.
+func (s *Store) AtRest() (plainDevices, devices, plainMW int, err error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	data, err := os.ReadFile(s.path)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	var p persisted
+	if err := json.Unmarshal(data, &p); err != nil {
+		return 0, 0, 0, err
+	}
+	live := map[string]bool{}
+	for _, d := range s.state.Devices {
+		live[d.Token] = true
+	}
+	for _, d := range p.Devices {
+		devices++
+		if d.Token != "" && live[d.Token] {
+			plainDevices++
+		}
+	}
+	mw := map[string]bool{}
+	for _, pr := range s.state.Profiles {
+		if pr.Token != "" {
+			mw[pr.Token] = true
+		}
+	}
+	for _, pr := range p.Profiles {
+		if pr.Token != "" && mw[pr.Token] {
+			plainMW++
+		}
+	}
+	return plainDevices, devices, plainMW, nil
 }
 
 // Encrypt cifra un segreto (password mywellness) con AES-256-GCM.

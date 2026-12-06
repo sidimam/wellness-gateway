@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -41,5 +42,18 @@ func TestWithPrefix(t *testing.T) {
 	t.Setenv("TELEGRAM_PREFIX", "")
 	if got := withPrefix("testo"); got != "testo" {
 		t.Fatalf("con prefisso vuoto il testo deve restare uguale: %q", got)
+	}
+}
+
+// M3 (0.2.14): l'errore di rete di net/http contiene l'URL con il token; dopo Redact non più.
+func TestRedactToken(t *testing.T) {
+	b := New("123456:SEGRETO-di-prova", "42")
+	b.base = "http://127.0.0.1:1" // porta chiusa: errore di rete vero
+	err := b.SendNow(context.Background(), "ciao")
+	if err == nil || strings.Contains(err.Error(), "SEGRETO-di-prova") {
+		t.Fatalf("errore con il token: %v", err)
+	}
+	if !b.SelfTest() {
+		t.Fatal("SelfTest fallito")
 	}
 }

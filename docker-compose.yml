@@ -9,6 +9,7 @@ services:
       TZ: "Europe/Rome"
       PUBLIC_URL: "https://booking.manieridimambro.it"   # shown in the walkthrough / app setup
       TRUST_PROXY: "true"                                 # behind Cloudflare Tunnel / reverse proxy
+      # TRUSTED_PROXIES: "127.0.0.0/8,::1/128,172.16.0.0/12"  # where the proxy headers may come from (default: Docker networks)
       # Push notifications to the iOS app (optional but recommended):
       APNS_KEY_PATH: "/config/AuthKey_APNS.p8"
       APNS_KEY_ID: "XXXXXXXXXX"
@@ -17,3 +18,9 @@ services:
       APNS_PRODUCTION: "true"                             # TestFlight and App Store builds use the production APNs host
     volumes:
       - /mnt/user/appdata/wellness-gateway:/config
+    # Hardening (0.2.14): root only at start-up to fix /config ownership, then su-exec to 99:100.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    mem_limit: 256m

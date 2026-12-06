@@ -35,14 +35,19 @@ With Docker Compose see [docker-compose.yml](docker-compose.yml).
 
 Add a public hostname to your tunnel → service `HTTP`, URL `http://<nas-lan-ip>:8585`. Keep `TRUST_PROXY=true`. Optionally protect it with Cloudflare Access: allow by e-mail for the browser and add a *Service Auth* policy with a service token; the Wellness Booking app can send the token's `CF-Access-Client-Id`/`CF-Access-Client-Secret` headers (Altro → Header, or the *Collega al gateway* form).
 
+## Security level
+
+Settings in the web UI (administrators) show a **security level** from 0 to 100, like iCloud Control: weighted checks on the real state of the gateway (login lockout and trusted proxies tested on the running code, headers, member isolation, Telegram token redaction, encryption key, tokens at rest, file permissions), of the container (non-root, supported Alpine base, no-new-privileges, capabilities, memory limit) and of the connected iPhones (unused devices, app build). Each row opens its details and what to do. Recommended Unraid *Extra Parameters*: `--security-opt no-new-privileges:true --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID --memory=256m`.
+
 ## Configuration (environment)
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `LISTEN_ADDR` | `:8585` | Listen address |
-| `CONFIG_DIR` | `/config` | State dir: `state.json`, `secret.key` |
+| `CONFIG_DIR` | `/config` | State dir: `state.json`, `secret.key`, `people.db` (all 0600) |
 | `PUBLIC_URL` | | Address shown in the walkthrough for the app |
 | `TRUST_PROXY` | `false` | Use `CF-Connecting-IP` / `X-Forwarded-For` for login rate limiting |
+| `TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,172.16.0.0/12` | Networks the proxy headers are believed from (loopback and Docker networks, where cloudflared runs); from anywhere else the connection address counts |
 | `APNS_KEY_PATH`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID` | team `X5SR67A8AL`, bundle `com.sdimambro.wellness-booking` | Push configuration; push is disabled when the key is missing |
 | `APNS_PRODUCTION` | `true` | Production APNs host (TestFlight/App Store); `false` for Xcode debug builds |
 | `WG_SECRET_KEY` | | Passphrase for encrypting mywellness passwords; otherwise a random key is stored in `/config/secret.key` |
@@ -64,6 +69,7 @@ All endpoints are under `/api/v1`, JSON, `Authorization: Bearer <device token>`.
 | GET | `/profiles/{id}/bookings` · POST `/profiles/{id}/unbook` `{classId,partitionDate}` | Active bookings (gateway + mywellness) and cancellation |
 | GET | `/items[?profile=]` · POST `/items` `{profileId,classId,partitionDate,recurring}` · DELETE `/items/{id}[?rule=1]` · POST `/items/{id}/retry` | Tracked classes |
 | GET/PUT | `/settings` · GET `/log` · GET `/status` | Engine |
+| GET | `/security` | Security level (admins): score, areas, checks with details and remedies |
 | GET/POST/DELETE | `/users…` · GET/DELETE `/devices…` | Admin |
 | GET | `/healthz` | No auth |
 

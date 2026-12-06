@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -24,7 +25,13 @@ type DB struct {
 
 // Open apre (o crea) people.db nella cartella dati.
 func Open(dir string) (*DB, error) {
-	dsn := "file:" + filepath.Join(dir, "people.db") + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)"
+	path := filepath.Join(dir, "people.db")
+	// Dati personali dei soci (nomi, presenze): leggibili solo dal gateway (0.2.14). Il file si crea già a 600, così
+	// SQLite crea -wal e -shm con gli stessi permessi; quelli esistenti si correggono sotto.
+	if f, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0o600); err == nil {
+		f.Close()
+	}
+	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
@@ -47,7 +54,17 @@ func Open(dir string) (*DB, error) {
 			return nil, fmt.Errorf("schema: %w", err)
 		}
 	}
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		_ = os.Chmod(path+suffix, 0o600)
+	}
 	return &DB{db: db}, nil
+}
+
+// MemberCount è il numero di soci nel database (per l'indicatore di sicurezza).
+func (d *DB) MemberCount(ctx context.Context) int {
+	n := 0
+	_ = d.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM members`).Scan(&n)
+	return n
 }
 
 // NameMaxAge: dopo quanto si rilegge nome e cognome dal profilo pubblico (cambi di nome o profilo reso privato).
@@ -271,12 +288,29 @@ func scanMember(sc interface{ Scan(...any) error }, m *MemberView) error {
 	return nil
 }
 
-// ClassParticipants: i partecipanti registrati di una lezione, con statistiche.
-func (d *DB) ClassParticipants(ctx context.Context, classID string, partitionDate int) ([]MemberView, string, error) {
+// inFacilities: condizione SQL "la colonna è uno dei centri visibili" (0.2.14, audit M2). Le righe senza centro (”)
+// vengono dalle prime versioni, quando c'era un solo centro: le vede chi ha almeno un centro. Con elenco vuoto
+// non si chiama: chi non vede nessun centro non vede nessun socio.
+func inFacilities(col string, ids []string) (string, []any) {
+	args := make([]any, 0, len(ids))
+	for _, f := range ids {
+		args = append(args, f)
+	}
+	return "(" + col + " IN (?" + strings.Repeat(",?", len(ids)-1) + ") OR " + col + "='')", args
+}
+
+// ClassParticipants: i partecipanti registrati di una lezione di uno dei centri visibili, con statistiche.
+func (d *DB) ClassParticipants(ctx context.Context, classID string, partitionDate int, facilityIDs []string) ([]MemberView, string, error) {
+	if len(facilityIDs) == 0 {
+		return []MemberView{}, "", nil
+	}
+	fc, fargs := inFacilities("c.facility_id", facilityIDs)
 	var observed string
-	_ = d.db.QueryRowContext(ctx, `SELECT observed_at FROM classes WHERE class_id=? AND partition_date=?`, classID, partitionDate).Scan(&observed)
+	_ = d.db.QueryRowContext(ctx, `SELECT c.observed_at FROM classes c WHERE c.class_id=? AND c.partition_date=? AND `+fc,
+		append([]any{classID, partitionDate}, fargs...)...).Scan(&observed)
 	rows, err := d.db.QueryContext(ctx, `SELECT m.id,m.nick_name,m.first_name,m.last_name,m.picture_url,m.private,m.first_seen,m.last_seen,m.extra,a.joined_on,a.station,a.equipment
-		FROM attendance a JOIN members m ON m.id=a.member_id WHERE a.class_id=? AND a.partition_date=? ORDER BY a.joined_on, m.nick_name`, classID, partitionDate)
+		FROM attendance a JOIN members m ON m.id=a.member_id JOIN classes c ON c.class_id=a.class_id AND c.partition_date=a.partition_date
+		WHERE a.class_id=? AND a.partition_date=? AND `+fc+` ORDER BY a.joined_on, m.nick_name`, append([]any{classID, partitionDate}, fargs...)...)
 	if err != nil {
 		return nil, observed, err
 	}
@@ -309,14 +343,10 @@ func (d *DB) Members(ctx context.Context, facilityIDs []string, q string, limit 
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	where := "1=1"
-	args := []any{}
-	if len(facilityIDs) > 0 {
-		where += " AND m.facility_id IN (?" + strings.Repeat(",?", len(facilityIDs)-1) + ")"
-		for _, f := range facilityIDs {
-			args = append(args, f)
-		}
+	if len(facilityIDs) == 0 {
+		return []MemberView{}, nil // nessun centro visibile = nessun socio (prima: tutti i soci di tutti i centri)
 	}
+	where, args := inFacilities("m.facility_id", facilityIDs)
 	if q = strings.TrimSpace(q); q != "" {
 		where += " AND (m.nick_name LIKE ? COLLATE NOCASE OR (m.first_name || ' ' || m.last_name) LIKE ? COLLATE NOCASE OR (m.last_name || ' ' || m.first_name) LIKE ? COLLATE NOCASE)"
 		args = append(args, "%"+q+"%", "%"+q+"%", "%"+q+"%")
@@ -354,15 +384,23 @@ type Attendance struct {
 	Station       string `json:"station,omitempty"`
 }
 
-// Member: scheda di un socio con storico presenze e posizioni in classifica.
-func (d *DB) Member(ctx context.Context, id string) (*MemberView, []Attendance, []LeaderboardRow, error) {
+// Member: scheda di un socio di uno dei centri visibili, con storico presenze e posizioni in classifica (solo di quei
+// centri). Un socio di un altro centro risulta inesistente.
+func (d *DB) Member(ctx context.Context, id string, facilityIDs []string) (*MemberView, []Attendance, []LeaderboardRow, error) {
+	if len(facilityIDs) == 0 {
+		return nil, nil, nil, sql.ErrNoRows
+	}
+	mc, margs := inFacilities("facility_id", facilityIDs)
 	var m MemberView
-	if err := scanMember(d.db.QueryRowContext(ctx, `SELECT id,nick_name,first_name,last_name,picture_url,private,first_seen,last_seen,extra FROM members WHERE id=?`, id), &m); err != nil {
+	if err := scanMember(d.db.QueryRowContext(ctx, `SELECT id,nick_name,first_name,last_name,picture_url,private,first_seen,last_seen,extra FROM members WHERE id=? AND `+mc,
+		append([]any{id}, margs...)...), &m); err != nil {
 		return nil, nil, nil, err
 	}
 	d.decorate(ctx, &m)
+	cc, cargs := inFacilities("c.facility_id", facilityIDs)
 	rows, err := d.db.QueryContext(ctx, `SELECT a.class_id,a.partition_date,c.name,c.start,c.room,c.trainer,a.joined_on,a.station FROM attendance a
-		JOIN classes c ON c.class_id=a.class_id AND c.partition_date=a.partition_date WHERE a.member_id=? ORDER BY c.start DESC LIMIT 200`, id)
+		JOIN classes c ON c.class_id=a.class_id AND c.partition_date=a.partition_date WHERE a.member_id=? AND `+cc+` ORDER BY c.start DESC LIMIT 200`,
+		append([]any{id}, cargs...)...)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -377,7 +415,9 @@ func (d *DB) Member(ctx context.Context, id string) (*MemberView, []Attendance, 
 	}
 	lb := []LeaderboardRow{}
 	if m.NickName != "" {
-		r2, err := d.db.QueryContext(ctx, `SELECT facility_id,trend,period,position,nick_name,picture_url,moves,observed_at FROM leaderboard WHERE nick_name=? ORDER BY period DESC, trend`, m.NickName)
+		lc, largs := inFacilities("facility_id", facilityIDs)
+		r2, err := d.db.QueryContext(ctx, `SELECT facility_id,trend,period,position,nick_name,picture_url,moves,observed_at FROM leaderboard WHERE nick_name=? AND `+lc+` ORDER BY period DESC, trend`,
+			append([]any{m.NickName}, largs...)...)
 		if err == nil {
 			for r2.Next() {
 				var l LeaderboardRow
@@ -457,17 +497,14 @@ type Stats struct {
 
 func (d *DB) Stats(ctx context.Context, facilityIDs []string) Stats {
 	var s Stats
-	where := "1=1"
-	args := []any{}
-	if len(facilityIDs) > 0 {
-		where = "facility_id IN (?" + strings.Repeat(",?", len(facilityIDs)-1) + ")"
-		for _, f := range facilityIDs {
-			args = append(args, f)
-		}
+	if len(facilityIDs) == 0 {
+		return s // nessun centro visibile: tutto a zero (prima contava i soci di tutti i centri)
 	}
+	where, args := inFacilities("facility_id", facilityIDs)
+	cwhere, _ := inFacilities("c.facility_id", facilityIDs)
 	_ = d.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM members WHERE `+where, args...).Scan(&s.Members)
 	_ = d.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(observed_at),'') FROM classes WHERE `+where, args...).Scan(&s.Classes, &s.LastUpdate)
-	_ = d.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM attendance a JOIN classes c ON c.class_id=a.class_id AND c.partition_date=a.partition_date WHERE c.`+where, args...).Scan(&s.Attendance)
+	_ = d.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM attendance a JOIN classes c ON c.class_id=a.class_id AND c.partition_date=a.partition_date WHERE `+cwhere, args...).Scan(&s.Attendance)
 	return s
 }
 

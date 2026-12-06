@@ -26,6 +26,7 @@ type Device struct {
 	SelfOnly  bool      `json:"selfOnly"` // app iOS: vede solo il proprio profilo, anche se amministratore
 	CreatedAt time.Time `json:"createdAt"`
 	LastSeen  time.Time `json:"lastSeen"`
+	AppBuild  int       `json:"appBuild,omitempty"` // build dell'app iOS letta dallo User-Agent (0.2.14)
 }
 
 // Profile è un account Technogym mywellness gestito dal gateway.
