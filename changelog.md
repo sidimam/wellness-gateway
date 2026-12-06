@@ -5,6 +5,12 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **0.2.16 in produzione su Unraid** (commit `ea6b4cc`, tag `v0.2.16`, CI test + immagine ok). Prima
+  `state.json.bak-0.2.15-202612061014` (0600) e `my-wellness-gateway.xml.bak-0.2.15-202612061014`; tag `0.2.16` nel
+  template utente e `update_container`. Healthy, «APNs attivo», «Telegram attivo», `/healthz` pubblico `v0.2.16`.
+  Alle 10:15:08 la Group Reformer dell'8/12 (in osservazione, 17.393 controlli) è diventata `closed` con
+  `holiday-2026-12-08` e «Centro chiuso: Immacolata Concezione»; 30 secondi dopo i controlli erano fermi a 17.393. Le
+  altre lezioni seguite (10, 14, 15, 17, 19/12) restano in attesa: nessuna cade in una festività.
 - **v0.2.16: chiusure del centro, niente prenotazioni quando il centro è chiuso** (richieste «in gateway devi integrare le
   chiusure del centro in modo che non provi a prenotare quando il centro è chiuso», «le chiusure le deve prendere dal
   sito wellness di technogym» → scelta «Elenco ora, poi API», e «metti le festività nazionali italiane come chiusura del
