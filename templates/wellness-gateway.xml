@@ -21,7 +21,10 @@
   <DonateLink/>
   <Beta>False</Beta>
   <Date>2026-12-06</Date>
-  <Changes>### 2026-12-06 (v0.2.18)
+  <Changes>### 2026-12-06 (v0.2.19)
+- Web UI with the look of the Wellness Booking app: coloured header that scrolls with the page, rounded cards on a grouped grey background, class cards with time chip and PRENOTA button, coloured state chips, club closures as date tiles, app colour (eight colours, Nero included) in Settings. The saved theme is now applied on load (the inline script was blocked by the CSP).
+
+### 2026-12-06 (v0.2.18)
 - Image and CI only, same code as v0.2.17: built with Go 1.27, SQLite driver modernc.org/sqlite 1.62.0 (SQLite 3.54.1), GitHub Actions on their Node 24 major versions.
 
 ### 2026-12-06 (v0.2.17)

@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.19 (2026-12-06)
+Web UI only: it now looks like the Wellness Booking iOS app (build 28). No change to the API or the booking engine.
+- **Header**: a gradient in the app colour with the large page title scrolls with the page; a slim coloured bar stays at the top and shows the small title once the large one has scrolled away. Grouped grey background in light and dark mode, rounded cards (radius 16).
+- **Class cards** like the app: image with a white time chip, bold uppercase name, coloured status line, instructor · room, grey duration chip, filled **PRENOTA** capsule. Classes are grouped by day in a grid (one column on iPhone, two or three on iPad and Mac).
+- **State chips**: coloured text on a 16% tint with an icon (booked green, watching or waiting list orange, bursting blue, failed/expired/cancelled red, club closed purple, pending grey).
+- **Club closures** as date tiles (purple month band for closures, red for holidays), with the source and the number of stopped classes; Delete / Mark open in the chip row.
+- **App colour** in Settings → Appearance and language: the eight colours of the app, Nero included, saved in the browser like theme and language.
+- **Safari**: `viewport-fit=cover` and safe-area insets, a floating tab bar at the bottom below 1024 px, 16 px inputs (no zoom on iOS), dialogs as bottom sheets on iPhone, no horizontal scrolling at 375 px.
+- **Fix**: the saved theme was never applied when the page opened, because the Content-Security-Policy blocked the inline script. Theme and colour are now set by `/ui/theme.js`.
+
 ## v0.2.18 (2026-12-06)
 Image and CI only, no change to the gateway code (Dependabot pull requests #2–#7, ported by hand).
 - **Go 1.27** (1.27.4) builds the binary; the CI tests run on Go 1.27 too. `go.mod` stays at `go 1.26.0`, so the GODEBUG defaults do not change.

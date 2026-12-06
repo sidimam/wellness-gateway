@@ -5,7 +5,10 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
-- **Web UI con l'aspetto dell'app Wellness Booking (build 28)** (non ancora rilasciata: nessun tag, immagine o deploy).
+- **v0.2.19: template e changelog per il rilascio della nuova web UI.** Voce v0.2.19 nelle Changes del template e in
+  `wiki/Changelog.md` (inglese); il codice è quello di `a8844bf`. Prima del push: immagine costruita in locale con
+  Docker Desktop e avviata con le opzioni del template (vedi la voce del rilascio).
+- **Web UI con l'aspetto dell'app Wellness Booking (build 28)** (commit `a8844bf`, rilasciata come v0.2.19).
   Simone voleva la web UI uguale all'app. Nessun cambio alle API né al motore; le funzioni restano le stesse.
   - **Intestazione.** Fascia con la sfumatura del colore dell'app e titolo grande della pagina, che scorre con la pagina;
     in alto resta una barra compatta colorata che, passato il titolo grande, mostra il titolo piccolo (come l'app con la
