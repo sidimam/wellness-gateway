@@ -5,6 +5,25 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **0.2.19 in produzione su Unraid** (tag annotato `v0.2.19` su `8062d51`). Codice in `a8844bf`, template e changelog in
+  `8062d51`; questa voce nel commit successivo.
+  - **Prova prima del push.** Immagine costruita in locale con Docker Desktop (`VERSION=v0.2.19-local`) e avviata con le
+    opzioni del template (no-new-privileges, cap-drop ALL + CHOWN/SETUID/SETGID, 256 MiB, variabili del template senza
+    segreti) e una cartella `/config` vuota nello scratchpad: `healthy`, `/healthz` giusto, CSP vera, `theme.js` servito
+    con `?v=`, walkthrough con l'aspetto nuovo e nessun errore in console. Container, immagine e cartella poi cancellati.
+  - **CI.** Run di `main` `47665093648` e run del tag `47665159411` verdi; Trivy 0 vulnerabilità su amd64 e arm64
+    (Alpine 3.24.4, binario Go). `0.2.19` = `latest` = `sha256:69baf512…`.
+  - **Deploy.** Prima `state.json.bak-0.2.18-202612061614` (0600) e `my-wellness-gateway.xml.bak-0.2.18-202612061614`,
+    poi tag `0.2.19` nel template e `update_container`. Esito: `healthy`, «APNs attivo … production=true», «Telegram
+    attivo», login mywellness riuscito, `/healthz` `v0.2.19` in LAN e dal dominio pubblico; `no-new-privileges`,
+    `CapDrop ALL` + CHOWN/SETUID/SETGID, 256 MiB. Pagina di accesso pubblica controllata a 375 px: aspetto nuovo, nessuno
+    scorrimento orizzontale, asset con `?v=v0.2.19` e `no-store`. Sul NAS tolti i `bak-0.2.16` di stato e template
+    (ultimi due per file); resta `state.json.pre-0.2.15`.
+  - **Nota.** Sul dominio pubblico la console mostra un errore CSP per uno script inline: è lo script `__CF$cv$params`
+    che Cloudflare aggiunge in fondo alla pagina (rilevamento bot). In LAN la pagina ha solo i tre script del gateway.
+    La CSP lo blocca da quando c'è, quindi c'era già con la 0.2.18; non tocca la web UI.
+  - **Fuori dal repo.** Wiki (Changelog con la v0.2.19, Web-UI con l'aspetto nuovo); kit (template di produzione
+    `0.2.19`, stato dopo l'aggiornamento, template del repo, manuale rigenerato; voce in `WellnessBooking/changelog.md`).
 - **v0.2.19: template e changelog per il rilascio della nuova web UI.** Voce v0.2.19 nelle Changes del template e in
   `wiki/Changelog.md` (inglese); il codice è quello di `a8844bf`. Prima del push: immagine costruita in locale con
   Docker Desktop e avviata con le opzioni del template (vedi la voce del rilascio).
