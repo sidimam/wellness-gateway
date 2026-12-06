@@ -5,6 +5,16 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **0.2.14 in produzione su Unraid** (commit `3d989ed`, tag `v0.2.14`, CI test + immagine ok). Prima: copia
+  `state.json.bak-0.2.13-202612060919` in appdata e del template (`my-wellness-gateway.xml.bak-0.2.13-202612060919`).
+  Template utente: tag `0.2.14`, Extra Parameters senza `--health-cmd curl` e con no-new-privileges, cap-drop ALL +
+  CHOWN/SETUID/SETGID, `--memory=256m` (il gateway usa ~55 MiB), voce `TRUSTED_PROXIES`; poi `update_container`.
+  Verifiche: healthy col nuovo healthcheck, log «APNs attivo» e «Telegram attivo», `docker inspect` con le opzioni,
+  `people.db*` passati da 644 a 600 all'avvio, `/healthz` pubblico `v0.2.14`, header di sicurezza presenti,
+  `/api/v1/security` senza token → 401. cloudflared raggiunge il gateway da `172.17.0.1` (connessione vista con `ss`
+  nel namespace del container), dentro le reti fidate; dalla LAN la regola DNAT di Docker conserva l'indirizzo vero,
+  quindi un CF-Connecting-IP falso viene ignorato. Due login con corpo non valido (400, nessun errore contato), uno
+  via cloudflared e uno dalla LAN con header falso, per riempire i fatti del proxy dell'indicatore.
 - **v0.2.14: sicurezza (audit del 5/12) e indicatore «Livello di sicurezza»** (richiesta «ok parti e nelle impostazioni
   metti un indicatore di security posture come hai fatto per icloud controll», sul piano di
   `RepoCasa/docs/sicurezza/sessioni/wellness.md`).
