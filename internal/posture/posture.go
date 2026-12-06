@@ -104,10 +104,12 @@ type Facts struct {
 	TelegramOn       bool
 	TelegramRedacted bool // prova: un errore di rete con l'URL del bot non contiene più il token
 
-	KeySource     string // "env" (WG_SECRET_KEY) o "file" (secret.key)
+	KeySource     string // "env" (frase in WG_SECRET_KEY), "env-raw" (WG_SECRET_KEY=hex:…) o "file" (secret.key)
 	KeyEnvLen     int
+	KeyFile       bool // secret.key è in /config
 	TokensHashed  bool
 	PlainMWTokens int
+	NoAAD         int // password mywellness cifrate senza il profilo come AAD
 	Files         []File
 	APNSKey       *File
 
@@ -218,30 +220,37 @@ func gateway(f Facts) []Check {
 	}
 
 	// Segreti in /config
-	switch f.KeySource {
-	case "env":
+	keyRem := "Nel template metti WG_SECRET_KEY = «hex:» seguito dal contenuto di secret.key (dalla 0.2.15 la chiave si usa così com'è: le password restano valide), riavvia, controlla che i profili facciano il login e poi cancella secret.key da /config (una copia resta nel kit)."
+	switch {
+	case f.KeySource == "file":
+		out = append(out, c(A, "chiave", "Chiave di cifratura delle password mywellness", Warn, 2,
+			"La chiave è in /config/secret.key, accanto a state.json: chi ha una copia della cartella (backup compresi) può decifrare le password.", keyRem))
+	case f.KeyFile:
+		out = append(out, c(A, "chiave", "Chiave di cifratura delle password mywellness", Warn, 2,
+			"La chiave arriva da WG_SECRET_KEY, ma in /config c'è ancora secret.key: se è la stessa chiave, una copia della cartella basta ancora per decifrare.",
+			"Controlla che i profili facciano il login, poi cancella secret.key da /config."))
+	case f.KeySource == "env-raw":
+		out = append(out, c(A, "chiave", "Chiave di cifratura delle password mywellness", OK, 2,
+			"Chiave casuale da 32 byte in WG_SECRET_KEY (hex:…), fuori da /config: una copia della cartella non basta per decifrare.", ""))
+	default:
 		ok := f.KeyEnvLen >= 32
 		out = append(out, c(A, "chiave", "Chiave di cifratura delle password mywellness", pick(ok, OK, Warn), 2,
 			pick(ok, fmt.Sprintf("WG_SECRET_KEY nel template (%d caratteri): non sta in /config, quindi una copia della cartella non basta per decifrare.", f.KeyEnvLen),
 				fmt.Sprintf("WG_SECRET_KEY ha solo %d caratteri: la chiave è lo SHA-256 della frase, che si può indovinare.", f.KeyEnvLen)),
-			pick(ok, "", "Usa almeno 32 caratteri casuali (le password dei profili vanno poi reinserite).")))
-	case "file":
-		out = append(out, c(A, "chiave", "Chiave di cifratura delle password mywellness", Warn, 2,
-			"La chiave è in /config/secret.key, accanto a state.json: chi ha una copia della cartella (backup compresi) può decifrare le password.",
-			"Metti la chiave in WG_SECRET_KEY nel template (32+ caratteri casuali) e reinserisci le password dei profili."))
+			pick(ok, "", "Usa una chiave casuale: WG_SECRET_KEY = «hex:» + 64 caratteri esadecimali (le password dei profili vanno poi reinserite).")))
 	}
-	th := c(A, "token", "Token dei dispositivi salvati come impronta", pick(f.TokensHashed, OK, Warn), 2,
-		pick(f.TokensHashed, "In state.json non c'è nessun token riutilizzabile: chi copia il file non può entrare come i dispositivi collegati.",
+	out = append(out, c(A, "token", "Token dei dispositivi salvati come impronta", pick(f.TokensHashed, OK, Warn), 2,
+		pick(f.TokensHashed, "In state.json c'è solo l'impronta SHA-256 dei token: chi copia il file non può entrare come i dispositivi collegati.",
 			"I token di web UI e app sono in chiaro in state.json: chi copia il file entra come quei dispositivi."),
-		pick(f.TokensHashed, "", "In arrivo con la 0.2.15 (impronta SHA-256, migrazione automatica, nessun nuovo accesso)."))
-	th.Pending = !f.TokensHashed
-	out = append(out, th)
-	mw := c(A, "mwtoken", "Sessioni mywellness cifrate", pick(f.PlainMWTokens == 0, OK, Warn), 1,
-		pick(f.PlainMWTokens == 0, "In state.json non c'è nessuna sessione mywellness in chiaro.",
+		pick(f.TokensHashed, "", "Riavvia il gateway (dalla 0.2.15 la conversione è automatica e i dispositivi restano collegati).")))
+	out = append(out, c(A, "mwtoken", "Sessioni mywellness cifrate", pick(f.PlainMWTokens == 0, OK, Warn), 1,
+		pick(f.PlainMWTokens == 0, "In state.json non c'è nessuna sessione mywellness in chiaro: sono cifrate come le password.",
 			fmt.Sprintf("%d sessioni mywellness (durano circa un'ora) sono in chiaro in state.json.", f.PlainMWTokens)),
-		pick(f.PlainMWTokens == 0, "", "In arrivo con la 0.2.15."))
-	mw.Pending = f.PlainMWTokens > 0
-	out = append(out, mw)
+		pick(f.PlainMWTokens == 0, "", "Riavvia il gateway (dalla 0.2.15 la conversione è automatica).")))
+	out = append(out, c(A, "aad", "Password mywellness legate al proprio profilo", pick(f.NoAAD == 0, OK, Warn), 1,
+		pick(f.NoAAD == 0, "Ogni password cifrata vale solo per il suo profilo (AAD): spostata su un altro profilo non si decifra.",
+			fmt.Sprintf("%d password cifrate senza il profilo come AAD (formato precedente alla 0.2.15).", f.NoAAD)),
+		pick(f.NoAAD == 0, "", "Riavvia il gateway: la conversione è automatica; se resta, la chiave non è quella con cui erano state cifrate.")))
 
 	var open []string
 	for _, fl := range f.Files {

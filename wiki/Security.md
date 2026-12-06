@@ -1,8 +1,8 @@
 # Security
 
-- mywellness passwords are stored AES-256-GCM encrypted; the key lives in `/config/secret.key` (0600) or comes from `WG_SECRET_KEY`. Session tokens from mywellness are stored too and refreshed by re-login when they expire.
+- mywellness passwords and session tokens are stored AES-256-GCM encrypted with the profile as additional data (since v0.2.15); the key lives in `/config/secret.key` (0600) or comes from `WG_SECRET_KEY` (`hex:` + 64 hex characters = raw key, otherwise a passphrase). Keeping the key in the template instead of `/config` means a copy of the appdata folder (backups included) is not enough to decrypt.
 - Gateway user passwords: PBKDF2-SHA256, 600 000 iterations, random salt.
-- Device tokens: 32 random bytes; revocable by the admin (Devices). Login lockout: 5 failures per address or 10 per username (from any address) → 15 minutes. The address comes from `CF-Connecting-IP` / `X-Forwarded-For` only when the connection arrives from `TRUSTED_PROXIES` (default: loopback and Docker networks, where cloudflared runs).
+- Device tokens: 32 random bytes, stored only as SHA-256 (since v0.2.15); revocable by the admin (Devices) and revoked when the user's password changes. Login lockout: 5 failures per address or 10 per username (from any address) → 15 minutes. The address comes from `CF-Connecting-IP` / `X-Forwarded-For` only when the connection arrives from `TRUSTED_PROXIES` (default: loopback and Docker networks, where cloudflared runs).
 - No CORS, strict CSP on the web UI, security headers on every response, `/api/*` is `no-store`.
 - Only the gateway talks to Technogym; the iOS app holds a gateway token only.
 - Expose it over HTTPS (Cloudflare Tunnel or a reverse proxy). The gateway itself speaks plain HTTP on the LAN.

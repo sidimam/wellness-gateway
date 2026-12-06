@@ -5,6 +5,33 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **v0.2.15: credenziali più protette a riposo (audit M4)** (stesso piano approvato: «M4, la parte utile»).
+  - **Token dei dispositivi**: in `state.json` resta solo lo SHA-256 (`tokenHash`); il Bearer si cerca per impronta con
+    confronto a tempo costante. Migrazione automatica all'avvio: i dispositivi restano collegati.
+  - **Sessioni mywellness** cifrate (`tokenEnc`, AAD `mwtoken:<id>`); se non si decifrano si rifà il login.
+  - **Password mywellness con AAD** `profile:<id>` (formato `v2:`): copiate su un altro profilo non si decifrano più. Le
+    vecchie si ricifrano all'avvio; se una non si decifra (chiave sbagliata) resta com'è, per non perderla.
+  - **Copia automatica** `state.json.pre-0.2.15` (0600) prima della conversione, scritta una volta sola.
+  - **Cambio password = dispositivi scollegati**: `POST /me/password` tiene solo il dispositivo in uso;
+    `POST /users/{id}/password` e `PUT /users/{id}` con la password scollegano i dispositivi di quell'utente (tranne
+    quello dell'amministratore, se è il suo). Le risposte dicono quanti (`revoked`).
+  - **`WG_SECRET_KEY=hex:<64 esadecimali>`**: chiave vera usata così com'è (per esempio il contenuto di `secret.key`),
+    così la chiave si sposta nel template senza reinserire le password; un valore senza `hex:` resta una frase
+    (SHA-256, come prima).
+  - **Indicatore**: «Token dei dispositivi» e «Sessioni mywellness» leggono il file vero; nuova riga «Password mywellness
+    legate al proprio profilo»; la riga della chiave distingue frase, `hex:` e `secret.key` rimasto in `/config`.
+  - **Tornare alla 0.2.14** dopo la conversione: rimettere `state.json.pre-0.2.15` (la 0.2.14 non legge impronte,
+    sessioni cifrate e password `v2:`).
+  - Prove: nuovi test (`internal/store/migrate_test.go`: stato 0.2.14 convertito senza perdite, copia identica
+    all'originale, seconda apertura uguale, AAD che rifiuta un altro profilo, chiave `hex:` che decifra le password
+    di `secret.key`, `hex:` non valida rifiutata; revoca da `/me/password`, `/users/{id}/password` e `PUT /users`;
+    righe della chiave nell'indicatore); `go test ./...`, `go vet`, `gofmt`. **Copia dello stato vero** (backup del
+    kit e `secret.key`, cartella temporanea, motore spento, stampati solo conteggi): 4 password su 4 identiche dopo la
+    conversione, 41 dispositivi su 41 ritrovati per impronta con utente, selfOnly e token APNs, 5 utenti e 54 lezioni,
+    0 segreti in chiaro sul disco; copia temporanea cancellata. In Docker: 0.2.14 con un dispositivo web e uno app,
+    poi 0.2.15 sugli stessi dati → tutti e due 200, nessun token in chiaro, `state.json.pre-0.2.15`, indicatore 97/100
+    (resta la chiave in `secret.key`), cambio password → app 401 e web 200; poi avvio con `WG_SECRET_KEY=hex:…` e
+    `secret.key` tolto: parte e risponde.
 - **0.2.14 in produzione su Unraid** (commit `3d989ed`, tag `v0.2.14`, CI test + immagine ok). Prima: copia
   `state.json.bak-0.2.13-202612060919` in appdata e del template (`my-wellness-gateway.xml.bak-0.2.13-202612060919`).
   Template utente: tag `0.2.14`, Extra Parameters senza `--health-cmd curl` e con no-new-privileges, cap-drop ALL +

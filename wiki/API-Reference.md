@@ -6,7 +6,7 @@ Base path `/api/v1`, JSON. Authentication: `Authorization: Bearer <token>` obtai
 - `GET /setup` → `{needsSetup, version, push, publicUrl}`
 - `POST /setup` `{username, password, displayName, mywellness?: {username, password, facilityUrl, maxBookings}}` → `{token, user, profile?, profileError?}` (only while no users exist)
 - `POST /auth/login` `{username, password, deviceName, selfOnly}` → `{token, user, version, push, selfOnly}`; with `selfOnly: true` the device sees only the person's own profile even if admin (the iOS app always sends it); 5 failures per address or 10 per username → 15 min lockout (429)
-- `POST /auth/logout`, `GET /me` → `{user, device, version, push, myProfileId}`, `POST /me/password` `{oldPassword, newPassword}`
+- `POST /auth/logout`, `GET /me` → `{user, device, version, push, myProfileId}`, `POST /me/password` `{oldPassword, newPassword}` → `{ok, revoked}` (since v0.2.15 the user's other devices are signed out; admin `POST /users/{id}/password` and `PUT /users/{id}` with `password` do the same for that user)
 - `POST /devices/apns` `{token}` registers the APNs token of the calling device; `POST /devices/test-notification`
 
 ## Profiles

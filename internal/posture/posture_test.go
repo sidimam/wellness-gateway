@@ -106,3 +106,27 @@ func TestProxyFacts(t *testing.T) {
 		t.Fatalf("header falsi ignorati: %s", s)
 	}
 }
+
+func TestKeyCheck(t *testing.T) {
+	now := time.Now()
+	st := func(f Facts) string {
+		for _, c := range Evaluate(f, now).Checks {
+			if c.ID == "chiave" {
+				return c.State
+			}
+		}
+		return ""
+	}
+	for _, x := range []struct {
+		src  string
+		n    int
+		file bool
+		want string
+	}{{"file", 0, true, Warn}, {"env-raw", 64, true, Warn}, {"env-raw", 64, false, OK}, {"env", 12, false, Warn}, {"env", 40, false, OK}, {"env", 40, true, Warn}} {
+		f := good()
+		f.KeySource, f.KeyEnvLen, f.KeyFile = x.src, x.n, x.file
+		if got := st(f); got != x.want {
+			t.Errorf("%s/%d/file=%v: %s, atteso %s", x.src, x.n, x.file, got, x.want)
+		}
+	}
+}

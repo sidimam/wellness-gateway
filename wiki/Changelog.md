@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.15 (2026-12-06)
+Credentials at rest (audit M4).
+- **Device tokens stored as SHA-256** (`tokenHash`), looked up in constant time; converted automatically at start-up, devices stay signed in.
+- **mywellness sessions encrypted** (`tokenEnc`); **passwords bound to their profile** with AES-GCM additional data (`v2:` format), so a ciphertext moved to another profile no longer decrypts. Old values are re-encrypted at start-up; one that cannot be decrypted is left untouched.
+- **Automatic copy `state.json.pre-0.2.15`** (0600) before the one-time conversion. To go back to 0.2.14, restore that file.
+- **Changing a password signs out the other devices** of that user (`POST /me/password` keeps the current one; admin `POST /users/{id}/password` and `PUT /users/{id}` with a password sign out the user's devices). Responses report `revoked`.
+- **`WG_SECRET_KEY=hex:<64 hex>`** uses the raw 32-byte key, e.g. the content of `secret.key`: move it to the template, restart, then delete `secret.key`.
+- Security level: tokens and sessions read from the file on disk, new row for passwords bound to their profile, key row aware of `hex:` and of a leftover `secret.key`.
+
 ## v0.2.14 (2026-12-06)
 Security fixes from the 5/12 audit and a **security level** in Settings.
 - **Base image**: `alpine:3.20` (end of life since April 2026, musl HIGH CVE) → `alpine:3.24` pinned by digest (supported until 1 June 2028). No curl in the image: the `HEALTHCHECK` runs `wellness-gateway healthcheck`. CI on Go 1.26.

@@ -285,6 +285,7 @@
     'Limite di memoria': ['Memory limit', 'Límite de memoria', 'Limite de mémoire', 'Speicherlimit'],
     'Dispositivi collegati in uso': ['Connected devices in use', 'Dispositivos conectados en uso', 'Appareils connectés utilisés', 'Verbundene Geräte in Gebrauch'],
     'App aggiornata': ['App up to date', 'App actualizada', 'App à jour', 'App aktuell'],
+    'Password mywellness legate al proprio profilo': ['mywellness passwords bound to their profile', 'Contraseñas mywellness ligadas a su perfil', 'Mots de passe mywellness liés à leur profil', 'mywellness-Passwörter an ihr Profil gebunden'],
     'Chiave delle notifiche push protetta': ['Push notification key protected', 'Clave de las notificaciones push protegida', 'Clé des notifications push protégée', 'Push-Schlüssel geschützt'],
   });
   T['Valgono per questo browser.'] = ['They apply to this browser.', 'Valen para este navegador.', 'Ils s\'appliquent à ce navigateur.', 'Gelten für diesen Browser.'];

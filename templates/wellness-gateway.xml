@@ -21,7 +21,10 @@
   <DonateLink/>
   <Beta>False</Beta>
   <Date>2026-12-06</Date>
-  <Changes>### 2026-12-06 (v0.2.14)
+  <Changes>### 2026-12-06 (v0.2.15)
+- Credentials at rest: device tokens stored as SHA-256 (devices stay signed in), mywellness sessions encrypted, passwords bound to their profile; automatic copy state.json.pre-0.2.15 before the conversion. Changing a password signs out the user's other devices. WG_SECRET_KEY accepts hex: plus the raw key.
+
+### 2026-12-06 (v0.2.14)
 - Security: Alpine 3.24 base, proxy headers believed only from Docker networks (TRUSTED_PROXIES), login lockout per username too, members isolated per club, Telegram token kept out of errors, full HTTP timeouts. Security level card in Settings. Extra Parameters: no curl healthcheck (the image has its own), no-new-privileges, minimal capabilities, 256 MB memory.
 
 ### 2026-11-05 (v0.2.13)
@@ -143,6 +146,6 @@
   <Config Name="Telegram bot token" Target="TELEGRAM_TOKEN" Default="" Mode="" Description="Bot token (BotFather) for booking notices and the daily summary. Empty = Telegram off." Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="Telegram chat id" Target="TELEGRAM_CHAT_ID" Default="" Mode="" Description="Chat (or group) that receives the notices." Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="Telegram summary hour" Target="TELEGRAM_SUMMARY_HOUR" Default="21" Mode="" Description="Hour (Europe/Rome) of the daily summary, -1 = none." Type="Variable" Display="advanced" Required="false" Mask="false">21</Config>
-  <Config Name="Secret key (optional)" Target="WG_SECRET_KEY" Default="" Mode="" Description="Passphrase used to encrypt mywellness passwords. If empty a random key is generated in /config/secret.key." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+  <Config Name="Secret key (optional)" Target="WG_SECRET_KEY" Default="" Mode="" Description="Key for mywellness passwords: hex: followed by 64 hex characters (e.g. the content of /config/secret.key, then delete that file) or a passphrase. If empty a random key is generated in /config/secret.key." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
   <Config Name="Timezone" Target="TZ" Default="Europe/Rome" Mode="" Description="Timezone for logs." Type="Variable" Display="advanced" Required="false" Mask="false">Europe/Rome</Config>
 </Container>

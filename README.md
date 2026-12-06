@@ -50,7 +50,7 @@ Settings in the web UI (administrators) show a **security level** from 0 to 100,
 | `TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,172.16.0.0/12` | Networks the proxy headers are believed from (loopback and Docker networks, where cloudflared runs); from anywhere else the connection address counts |
 | `APNS_KEY_PATH`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID` | team `X5SR67A8AL`, bundle `com.sdimambro.wellness-booking` | Push configuration; push is disabled when the key is missing |
 | `APNS_PRODUCTION` | `true` | Production APNs host (TestFlight/App Store); `false` for Xcode debug builds |
-| `WG_SECRET_KEY` | | Passphrase for encrypting mywellness passwords; otherwise a random key is stored in `/config/secret.key` |
+| `WG_SECRET_KEY` | | Encryption key for mywellness passwords and sessions: `hex:` + 64 hex characters is used as the raw 32-byte key (e.g. the content of `secret.key`, so you can move it out of `/config` without re-entering passwords); any other value is a passphrase (SHA-256). Empty: a random key is stored in `/config/secret.key` |
 | `TELEGRAM_PREFIX` | `WELLNESS:` | Text at the start of every Telegram message (empty = none) |
 | `TZ` | `Europe/Rome` | Timezone |
 

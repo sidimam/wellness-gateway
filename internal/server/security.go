@@ -83,14 +83,14 @@ func (s *Server) postureFacts(r *http.Request) posture.Facts {
 		f.TelegramRedacted = tg.SelfTest()
 	}
 
-	f.KeySource, f.KeyEnvLen = s.Store.KeyInfo()
-	if plainDev, nDev, plainMW, err := s.Store.AtRest(); err == nil {
+	f.KeySource, f.KeyEnvLen, f.KeyFile = s.Store.KeyInfo()
+	if plainDev, nDev, plainMW, noAAD, err := s.Store.AtRest(); err == nil {
 		f.TokensHashed = nDev == 0 || plainDev == 0
-		f.PlainMWTokens = plainMW
+		f.PlainMWTokens, f.NoAAD = plainMW, noAAD
 	}
 	if s.ConfigDir != "" {
 		f.Files = append(f.Files, posture.FileFact("state.json", s.Store.Path()))
-		if f.KeySource == "file" {
+		if f.KeyFile {
 			f.Files = append(f.Files, posture.FileFact("secret.key", filepath.Join(s.ConfigDir, "secret.key")))
 		}
 		if f.PeopleReady {

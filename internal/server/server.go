@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"crypto/subtle"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -386,12 +387,12 @@ func (s *Server) authenticate(r *http.Request) (principal, bool) {
 	if !strings.HasPrefix(h, "Bearer ") {
 		return principal{}, false
 	}
-	tok := strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))
+	tok := store.HashToken(strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))) // si cerca per impronta (0.2.15)
 	var p principal
 	found := false
 	s.Store.Read(func(st *model.State) {
 		for _, d := range st.Devices {
-			if d.Token == tok {
+			if subtle.ConstantTimeCompare([]byte(d.Token), []byte(tok)) == 1 {
 				for _, u := range st.Users {
 					if u.ID == d.UserID {
 						p = principal{user: u, device: d}
@@ -460,7 +461,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, err.Error())
 		return
 	}
-	tok := s.issueDevice(created.ID, "Web UI")
+	tok := s.issueDevice(created.ID, "Web UI", false)
 	out := map[string]any{"token": tok, "user": publicUser(*created)}
 	if in.Mywellness != nil && in.Mywellness.Username != "" {
 		if in.Mywellness.Label == "" {
@@ -475,13 +476,32 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, out)
 }
 
-func (s *Server) issueDevice(userID, name string) string {
+// issueDevice crea un dispositivo e restituisce il suo Bearer: nello stato resta solo l'impronta SHA-256 (0.2.15).
+func (s *Server) issueDevice(userID, name string, selfOnly bool) string {
 	tok := store.NewToken()
 	_ = s.Store.Update(func(st *model.State) error {
-		st.Devices = append(st.Devices, model.Device{Token: tok, UserID: userID, Name: name, CreatedAt: time.Now(), LastSeen: time.Now()})
+		st.Devices = append(st.Devices, model.Device{Token: store.HashToken(tok), UserID: userID, Name: name, SelfOnly: selfOnly, CreatedAt: time.Now(), LastSeen: time.Now()})
 		return nil
 	})
 	return tok
+}
+
+// revokeDevices toglie i dispositivi di un utente tranne keep (impronta del dispositivo da tenere, "" = nessuno).
+func (s *Server) revokeDevices(userID, keep string) int {
+	n := 0
+	_ = s.Store.Update(func(st *model.State) error {
+		kept := st.Devices[:0]
+		for _, d := range st.Devices {
+			if d.UserID == userID && d.Token != keep {
+				n++
+				continue
+			}
+			kept = append(kept, d)
+		}
+		st.Devices = kept
+		return nil
+	})
+	return n
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -531,17 +551,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = "Dispositivo"
 	}
-	tok := s.issueDevice(user.ID, name)
-	if in.SelfOnly {
-		_ = s.Store.Update(func(st *model.State) error {
-			for i := range st.Devices {
-				if st.Devices[i].Token == tok {
-					st.Devices[i].SelfOnly = true
-				}
-			}
-			return nil
-		})
-	}
+	tok := s.issueDevice(user.ID, name, in.SelfOnly)
 	writeJSON(w, 200, map[string]any{"token": tok, "user": publicUser(*user), "version": Version, "push": s.PushOn, "selfOnly": in.SelfOnly})
 }
 
@@ -590,7 +600,8 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, p princi
 		}
 		return nil
 	})
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	// 0.2.15: cambiata la password, gli altri dispositivi dell'utente vanno ricollegati con quella nuova
+	writeJSON(w, 200, map[string]any{"ok": true, "revoked": s.revokeDevices(p.user.ID, p.device.Token)})
 }
 
 func (s *Server) registerAPNS(w http.ResponseWriter, r *http.Request, p principal) {
@@ -839,7 +850,7 @@ func (s *Server) createProfile(ctx context.Context, in profileInput, by model.Us
 		if src == nil || !(by.IsAdmin || src.UserID == by.ID || engine.Visible(*src, by.ID, by.IsAdmin)) {
 			return model.Profile{}, 404, errors.New("profilo sorgente non trovato")
 		}
-		pw, err := s.Store.Decrypt(src.PasswordEnc)
+		pw, err := s.Store.ProfilePassword(*src)
 		if err != nil {
 			return model.Profile{}, 500, err
 		}
@@ -870,12 +881,13 @@ func (s *Server) createProfile(ctx context.Context, in profileInput, by model.Us
 	if err != nil {
 		return model.Profile{}, 400, errors.New("login mywellness: " + err.Error())
 	}
-	enc, err := s.Store.Encrypt(in.Password)
+	id := store.NewID()
+	enc, err := s.Store.SealProfilePassword(id, in.Password)
 	if err != nil {
 		return model.Profile{}, 500, err
 	}
 	now := time.Now()
-	pr := model.Profile{ID: store.NewID(), Label: in.Label, Username: strings.TrimSpace(in.Username), PasswordEnc: enc,
+	pr := model.Profile{ID: id, Label: in.Label, Username: strings.TrimSpace(in.Username), PasswordEnc: enc,
 		Token: res.Session.Token, MWUserID: res.Session.UserID, DisplayName: res.DisplayName, UserID: owner,
 		FirstName: res.FirstName, LastName: res.LastName, NickName: res.NickName, Email: res.Email, PictureURL: res.PictureURL, ThumbURL: res.ThumbURL,
 		FacilityURL: fac.URL, FacilityID: fac.ID, FacilityName: fac.Name, MaxBookings: in.MaxBookings, LastLoginAt: &now}
@@ -971,7 +983,7 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request, p princip
 				}
 			}
 			if in.Password != nil && *in.Password != "" {
-				enc, err := s.Store.Encrypt(*in.Password)
+				enc, err := s.Store.SealProfilePassword(pr.ID, *in.Password)
 				if err != nil {
 					return err
 				}
@@ -1476,6 +1488,10 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request, p principal)
 		writeErr(w, 409, err.Error())
 		return
 	}
+	if in.Password != nil && *in.Password != "" {
+		// 0.2.15: password cambiata → i dispositivi di quell'utente si ricollegano (tranne quello in uso, se è il suo)
+		out["revoked"] = s.revokeDevices(id, p.device.Token)
+	}
 	writeJSON(w, 200, out)
 }
 
@@ -1539,7 +1555,9 @@ func (s *Server) setUserPassword(w http.ResponseWriter, r *http.Request, p princ
 		}
 		return nil
 	})
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	// 0.2.15: password reimpostata dall'amministratore → i dispositivi di quell'utente si ricollegano (resta solo il
+	// dispositivo da cui l'amministratore la sta cambiando, se è la sua)
+	writeJSON(w, 200, map[string]any{"ok": true, "revoked": s.revokeDevices(id, p.device.Token)})
 }
 
 func (s *Server) listDevices(w http.ResponseWriter, r *http.Request, p principal) {

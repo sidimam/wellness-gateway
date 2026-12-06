@@ -393,7 +393,7 @@ func (e *Engine) Session(ctx context.Context, profileID string, force bool) (*my
 	if !force && p.Token != "" && p.MWUserID != "" {
 		return &mywellness.Session{Token: p.Token, UserID: p.MWUserID}, nil
 	}
-	pw, err := e.Store.Decrypt(p.PasswordEnc)
+	pw, err := e.Store.ProfilePassword(p)
 	if err != nil {
 		return nil, err
 	}
