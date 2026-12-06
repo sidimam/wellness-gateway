@@ -14,7 +14,8 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 LABEL org.opencontainers.image.source="https://github.com/sidimam/wellness-gateway" \
       org.opencontainers.image.description="Always-on booking engine for Technogym mywellness classes (multi-profile) with APNs push for the Wellness Booking iOS app" \
       org.opencontainers.image.licenses="MIT"
-RUN apk add --no-cache ca-certificates tzdata su-exec
+# apk upgrade: la ricostruzione settimanale senza cache prende le correzioni dei pacchetti anche con la base fissata.
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata su-exec
 COPY --from=build /out/wellness-gateway /usr/local/bin/wellness-gateway
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh

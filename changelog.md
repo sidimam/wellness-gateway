@@ -5,6 +5,25 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-06
+- **Pipeline come negli altri container** (piano dell'audit `RepoCasa/docs/sicurezza/sessioni/wellness.md`, passo 4,
+  approvato da Simone con «ok parti»; schema comune della sessione «Smart Home», già usato da Raccoglitore il 5/12).
+  - **Trivy prima del push** (`.github/workflows/docker.yml`): l'immagine si costruisce in locale per amd64 e per arm64,
+    senza cache, e passa da Trivy (immagine ufficiale `aquasec/trivy:0.76.2` fissata per digest, non `trivy-action`)
+    con `--severity HIGH,CRITICAL --ignore-unfixed`: se trova qualcosa il job fallisce e non si pubblica niente. La
+    pubblicazione multi-arch rifà la build dalla cache delle due build scansionate.
+  - **Tag**: `vX.Y.Z` → `X.Y.Z` e `latest`; **domenica alle 04:00 UTC** (e a mano con «Run workflow») ricostruzione
+    dell'ultimo tag senza cache → `X.Y.Z`, `latest` e `X.Y.Z-rAAAAMMGG` per tornare indietro; `main` e PR solo build
+    e scansione. Prima `latest` seguiva `main` e c'erano anche `X.Y` e `sha-…`: non si pubblicano più (Unraid usa il tag
+    numerico).
+  - **Action fissate per SHA** (checkout v4.4.0, setup-go v5.6.0, setup-qemu v3.7.0, setup-buildx v3.12.0,
+    build-push v6.19.2, login v3.7.0); `packages: write` solo nel job dell'immagine.
+  - **Dependabot** (`.github/dependabot.yml`): gomod, docker e github-actions il sabato, patch e minor raggruppate,
+    `cooldown` di 14 giorni. Le PR non si uniscono: si riportano a mano come Simone.
+  - **Dockerfile**: `apk upgrade --no-cache` prima di `apk add`, perché con la base fissata per digest la ricostruzione
+    settimanale altrimenti non prenderebbe le correzioni dei pacchetti della base.
+  - Prova in locale (Docker 29, arm64): build `--no-cache --pull`, container con config vuota e le opzioni del template
+    (`no-new-privileges`, `--cap-drop ALL` + CHOWN/SETUID/SETGID, `--memory=256m`) → `healthy`, `/healthz` con la
+    versione, `/api/v1/closures` 401, `apk version -l '<'` vuoto (nessun pacchetto indietro). YAML controllato con Ruby.
 - **0.2.16 in produzione su Unraid** (commit `ea6b4cc`, tag `v0.2.16`, CI test + immagine ok). Prima
   `state.json.bak-0.2.15-202612061014` (0600) e `my-wellness-gateway.xml.bak-0.2.15-202612061014`; tag `0.2.16` nel
   template utente e `update_container`. Healthy, «APNs attivo», «Telegram attivo», `/healthz` pubblico `v0.2.16`.
