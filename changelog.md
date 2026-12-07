@@ -5,6 +5,25 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **0.2.22 in produzione su Unraid** (tag annotato `v0.2.22` su `3e30049`). Codice in `5e48166` e `148a042`, rilascio in
+  `3e30049`; questa voce nel commit successivo. Il primo tentativo di push e tag, chiesto dalla sessione dell'app, è stato
+  bloccato dal controllo dei permessi; pubblicato dopo il «Sì, pubblica» di Simone in questa sessione.
+  - **CI.** Run di `main` `47789887729` e run del tag `47789891654` verdi; Trivy 0 vulnerabilità su amd64 e arm64
+    (Alpine 3.24.4, binario Go). `0.2.22` = `latest` = `sha256:3b683262…`, revisione `3e30049`.
+  - **Deploy.** Nessuna prenotazione in partenza prima del 12/12. Prima `state.json.bak-0.2.21-202612071029` (0600) e
+    `my-wellness-gateway.xml.bak-0.2.21-202612071029`, poi nel template il tag `0.2.22` (il `diff` cambia solo
+    `<Repository>`) e `update_container` lanciato da solo (exit 0).
+  - **Verifica.** `healthy`, `/healthz` `v0.2.22` in LAN e dal dominio pubblico, «APNs attivo … production=true»,
+    «Telegram attivo», «riepilogo di sicurezza attivo»; `no-new-privileges`, `CapDrop ALL` + CHOWN/SETUID/SETGID,
+    256 MiB, `POSTURE_TOKEN` presente (valore mai stampato); `GET /api/sicurezza/riepilogo` `200`, `v0.2.22`, 92 «alto».
+    Il dominio pubblico serve `app.js?v=v0.2.22` con il pulsante (i). Nel registro non c'è ancora la riga con i campi del
+    profilo pubblico (nessun profilo riletto dalle 10:10).
+  - **Pulizia.** Sul NAS tolti `state.json.bak-0.2.20-202612071010` e `my-wellness-gateway.xml.bak-20261207-posture`;
+    `state.json.bak-owners-202612071004` resta apposta (unica copia con `admin`). Le immagini vecchie le ha tolte la
+    pulizia Docker di un'altra sessione.
+  - **Fuori dal repo.** Wiki (`44c8439`); kit (template di produzione `0.2.22`, stato dopo l'aggiornamento, template del
+    repo, manuale rigenerato; voce in `WellnessBooking/changelog.md`); `WellnessGateway/README.md`; memoria, `RIPRESA.md`
+    e copie; mirror sul NAS.
 - **v0.2.22: in Persone il dettaglio dell'ultima lettura della classifica dietro (i).** Simone: «pubblica gateway e
   app» (via portato dalla sessione dell'app). Codice in `5e48166` e `148a042` (voci più sotto); in questo commit il
   rilascio: `templates/wellness-gateway.xml` (v0.2.22 nelle Changes), `wiki/Changelog.md` (v0.2.22), `wiki/Web-UI.md`
