@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.23 (2026-12-07)
+No change to the API replies or to the booking engine.
+- **Deleting a user** (`DELETE /users/{id}`) now also removes them from the owners of private profiles (`ownerUserIds`), from the devices (login and push) and from personal settings. Up to 0.2.22 the id stayed in `ownerUserIds` and `userSettings`. A private profile that would be left without owners goes to the profile's own user or, if it has none, to the administrators: an empty list would turn it into a family profile whose notifications go to every device.
+- **Clean-up at startup**: when it loads the state the gateway removes references to users that no longer exist and writes the state only if something changed (one log line, ids only).
+- **Web UI, People**: the MOVEs leaderboard is gone (the card, the positions in the member card and the 🏆 badges); mywellness always returned it empty for this club. `GET /people/leaderboard`, the hourly read and the leaderboard fields of `/people/members` stay, because app builds up to 30 still read them.
+
 ## v0.2.22 (2026-12-07)
 Web UI only; no change to the API or the booking engine.
 - **People**: when the weekly MOVEs leaderboard is empty the card shows one short line (*Classifica vuota.*, *Ultima lettura non riuscita.* or *Non ancora letta.*). The full explanation of the last hourly read (`lastRead`) opens in a box under the title from an **(i)** button next to it, and closes with a second tap. It is a real button (`aria-expanded`), so it works with touch in Safari on iPhone and iPad and from the keyboard. With data the card shows podium, table and saved weeks as before.

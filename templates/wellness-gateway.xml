@@ -21,7 +21,11 @@
   <DonateLink/>
   <Beta>False</Beta>
   <Date>2026-12-07</Date>
-  <Changes>### 2026-12-07 (v0.2.22)
+  <Changes>### 2026-12-07 (v0.2.23)
+- Deleting a user also removes them from the owners of private profiles, from devices and from personal settings; at startup the gateway cleans references to users that no longer exist.
+- Web UI, People: the MOVEs leaderboard is no longer shown (card, positions in the member card, badges). API replies unchanged.
+
+### 2026-12-07 (v0.2.22)
 - Web UI, People: when the weekly MOVEs leaderboard is empty the card shows a short line; the details of the last read open from an (i) button next to the title (works with touch on iPhone and iPad).
 
 ### 2026-12-07 (v0.2.21)

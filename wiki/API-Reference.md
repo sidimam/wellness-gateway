@@ -44,4 +44,4 @@ Base path `/api/v1`, JSON. Authentication: `Authorization: Bearer <token>` obtai
 - National holidays: 1/1, 6/1, Easter Sunday and Monday, 25/4, 1/5, 2/6, 15/8, 1/11, 8/12, 25/12, 26/12 (no local patron saints).
 
 ## Admin
-- `GET /users` (with `profileId`/`profileLabel` of the person's own profile), `PUT /users/{id}` `{username?, displayName?, isAdmin?, password?}`, `POST /users` `{username, password, displayName, isAdmin, mywellness?}` (creates the person's own profile too), `DELETE /users/{id}`, `POST /users/{id}/password`, `GET /devices`, `DELETE /devices/{id}`
+- `GET /users` (with `profileId`/`profileLabel` of the person's own profile), `PUT /users/{id}` `{username?, displayName?, isAdmin?, password?}`, `POST /users` `{username, password, displayName, isAdmin, mywellness?}` (creates the person's own profile too), `DELETE /users/{id}` (since v0.2.23 it also removes the user from profile owners, devices and personal settings), `POST /users/{id}/password`, `GET /devices`, `DELETE /devices/{id}`

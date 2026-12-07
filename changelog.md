@@ -5,6 +5,11 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **v0.2.23: deleteUser ripulisce proprietari, dispositivi e impostazioni; classifica MOVEs tolta dalla web UI.** Simone,
+  nella sessione dell'app: «Sì, pubblica» (gateway 0.2.23 e app build 31 insieme). Codice in `f5a4799`, `0ae5540` e
+  `d21bdf2` (voci più sotto); in questo commit il rilascio: `templates/wellness-gateway.xml` (v0.2.23 nelle Changes),
+  `wiki/Changelog.md` (v0.2.23), `wiki/Web-UI.md` (voce Persone senza classifica), `wiki/API-Reference.md` (cosa toglie
+  `DELETE /users/{id}`), `README.md` (voce People). Prova prima del push: `go test ./...` verde.
 - **Prova: `leaderboard` nella scheda del socio resta `[]`, mai null.** La sessione dell'app: togliere la classifica solo
   da quello che mostra la web UI, non dalle risposte JSON, perché le build 29 e 30 decodificano `GET
   /people/members/{id}` con `leaderboard` obbligatorio. I commit `f5a4799` e `0ae5540` non toccano le API (solo file
