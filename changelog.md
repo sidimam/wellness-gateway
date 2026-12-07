@@ -5,6 +5,34 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **Niente più lettura oraria della classifica MOVEs; campanella dello stato del registro; testo di Persone dietro (i)**
+  (codice per la 0.2.24, non ancora pubblicato). Simone: «ferma la lettura oraria della classifica. elimina eventuali immagini
+  vecchie», poi, sulla card di Persone: «dovrebbe essere dietro a (i) icona. inoltre in alto vicino a Registro aggiungi la
+  campanella dello status (info.alert,error) e relativi colori in gateway e app».
+  - **Classifica.** Il raccoglitore delle persone non chiama più `leaderboards.mywellness.com`: tolti `collectLeaderboards`,
+    `LeaderboardRead`, `SetLeaderboardRead`/`LastLeaderboardRead` (engine), `Client.Leaderboard` e l'indirizzo del servizio
+    (mywellness), `RecordLeaderboard` (people). Il ciclo ogni 15 minuti legge solo iscritti e nomi. Restano per le build 26–30
+    dell'app `GET /people/leaderboard` (ora sempre `entries: []` dei dati già salvati, che per Wellness Town sono vuoti, e
+    `lastRead: null`) e `leaderboard: []` nella scheda del socio.
+  - **`GET /api/v1/log/summary[?since=RFC3339]`** (nuovo): `{level, warnings, errors, since, latest}` sulle righe del registro
+    che chi chiama può vedere (stessa regola di `/log`), dopo `since` e al più nelle ultime 24 ore. `level` = `error` se c'è un
+    errore, `warn` se c'è un avviso, altrimenti `info`; `latest` = l'ultima riga di avviso o errore. `since` non valido → 400.
+  - **Web UI.** Campanella prima di «Registro» nella barra in alto: blu (info), arancione (avvisi), rossa (errori), con il
+    numero; si aggiorna ogni minuto e quando la pagina torna visibile. Toccarla apre il Registro già filtrato sul livello;
+    aprire il Registro la riporta al blu (`localStorage` `wg.logSeen`). In Persone il testo «Il gateway legge gli iscritti…»
+    sta in un riquadro che si apre dal pulsante (i) accanto ai numeri del centro.
+  - **Mock.** `scripts/mockui.py` risponde a `/log` e `/log/summary` (variabile `MOCK_LOG=info|warn|error`, predefinita
+    `error`).
+  File: `internal/engine/engine.go`, `internal/mywellness/client.go`, `internal/people/people.go`, `internal/server/server.go`,
+  `internal/server/leaderboard_test.go` (ora `TestLeaderboardWithoutReads`), `internal/server/logsummary_test.go` (nuovo),
+  `internal/server/static/{index.html,app.css,app.js,i18n.js}`, `scripts/mockui.py`.
+  Prova: `go vet` e `go test ./...` verdi; `TestLogSummary` copre un utente che vede solo il suo profilo (avviso, 1), l'admin
+  (2 errori, 1 avviso), `since` recente (info), `since` di 72 ore (ridotto a 24), `since` nel futuro (info) e «ieri» (400).
+  Gateway avviato in locale con una configurazione vuota: nessuna richiesta alle classifiche, il binario non contiene più
+  `leaderboards.mywellness`. Web UI contro il mock nel browser integrato: campanella rossa con il numero, toccata apre il
+  Registro filtrato sugli errori e torna blu, arancione con `MOCK_LOG=warn`; (i) di Persone apre e chiude il riquadro; desktop
+  e larghezza iPhone, chiaro e scuro, italiano e inglese, nessun errore in console. App (build Debug) contro lo stesso mock:
+  campanella rossa, arancione e blu.
 - **0.2.23 in produzione su Unraid** (tag annotato `v0.2.23` su `c2a734a`). Codice in `f5a4799`, `0ae5540` e `d21bdf2`,
   rilascio in `c2a734a`; questa voce nel commit successivo. Pubblicata dalla sessione dell'app dopo il «Sì, pubblica» di Simone.
   - **CI.** Run del tag `47799057294` verde (test e immagine; Trivy non ha bloccato niente su amd64 e arm64). Immagine `0.2.23`

@@ -66,7 +66,7 @@ async function render() {
   if (st.needsSetup) return walkthrough(st);
   if (!token) return loginView();
   try { me = await api('/me'); } catch { return loginView(); }
-  setNav(true);
+  setNav(true); refreshBell();
   $('#version').textContent = `${st.version} · ${me.user.displayName}`;
   profiles = await api('/profiles');
   if (!profiles.some(p => p.id === currentProfile)) currentProfile = '';
@@ -165,7 +165,7 @@ function showView(v) {
   viewId++;
   if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
   document.querySelectorAll('#bar button[data-view]').forEach(b => { b.classList.toggle('active', b.dataset.view === v); if (b.dataset.view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  setTitle(VIEW_TITLE[v] || VIEW_TITLE.dashboard); onScroll();
+  setTitle(VIEW_TITLE[v] || VIEW_TITLE.dashboard); onScroll(); if (v !== 'log') refreshBell();
   ({ dashboard, classes, people: peopleView, profiles: profilesView, settings, log }[v] || dashboard)();
 }
 const stillHere = id => id === viewId;
@@ -175,6 +175,25 @@ function autoRefresh(myView, fn) {
   autoTimer = setInterval(() => { if (stillHere(myView) && document.visibilityState === 'visible') fn(); }, 20000);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof window.__refreshNow === 'function') window.__refreshNow(); });
+/* campanella dello stato del registro (0.2.24, Simone: «in alto vicino a Registro aggiungi la campanella dello status»):
+   il livello peggiore delle righe del registro dall'ultima apertura del Registro in questo browser, al più 24 ore
+   (GET /log/summary). Blu = info, arancione = avvisi, rosso = errori, con il numero; aprire il Registro la riporta al blu. */
+const BELL_LABEL = { info: 'Nessun avviso né errore', warn: 'Avvisi', error: 'Errori' };
+let bellLevel = '';
+const logSeen = () => { try { return localStorage.getItem('wg.logSeen') || ''; } catch { return ''; } };
+const markLogSeen = () => { try { localStorage.setItem('wg.logSeen', new Date().toISOString()); } catch {} };
+async function refreshBell() {
+  const b = $('#bell'); if (!b || !token) return;
+  let s; try { s = await api('/log/summary' + (logSeen() ? '?since=' + encodeURIComponent(logSeen()) : '')); } catch { b.hidden = true; return; }
+  const n = s.level === 'error' ? s.errors : s.level === 'warn' ? s.warnings : 0;
+  b.dataset.level = s.level; b.hidden = false;
+  const c = b.querySelector('.bcount'); c.textContent = n ? String(n) : ''; c.hidden = !n;
+  const t = `${i18n.t('Stato del registro')}: ${i18n.t(BELL_LABEL[s.level] || s.level)}${s.latest ? ' · ' + s.latest.text : ''}`;
+  b.title = t; b.setAttribute('aria-label', t);
+}
+$('#bell').onclick = () => { bellLevel = ['warn', 'error'].includes($('#bell').dataset.level) ? $('#bell').dataset.level : ''; location.hash = 'log'; showView('log'); };
+setInterval(() => { if (document.visibilityState === 'visible' && !nav.hidden) refreshBell(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !nav.hidden) refreshBell(); });
 const profileSelect = () => `${avatar(profiles.find(p => p.id === currentProfile), '', 28)}<select id="psel" style="width:auto" title="Profilo mywellness">${profiles.map(p => `<option value="${p.id}" ${p.id === currentProfile ? 'selected' : ''}>${esc(p.label)}${p.userId === me?.user?.id ? ' (io)' : ''}</option>`).join('')}</select>`;
 const bindProfileSelect = cb => { const s = $('#psel'); if (s) s.onchange = () => { currentProfile = s.value; cb(); }; };
 // scheda di una lezione seguita o prenotata, come nell'elenco Prenotazioni dell'app: immagine con l'orario, nome,
@@ -334,10 +353,10 @@ async function peopleView() {
   const myView = viewId;
   const facs = [...new Map(profiles.map(p => [p.facilityId, p.facilityName])).entries()];
   // la classifica MOVEs non si mostra più, né qui né nella scheda del socio (Simone, 7/12/2026: «non lo voglio più
-  // vedere né in web né in app»). Il gateway la legge ancora ogni ora per le build 29 e 30 dell'app (/people/leaderboard).
+  // vedere né in web né in app»). Dalla 0.2.24 il gateway non la legge più; /people/leaderboard resta per le build 26–30.
   let fac = (profiles.find(p => p.id === currentProfile) || profiles[0]).facilityId;
-  main.innerHTML = `<div class="card"><div class="row">${facs.length > 1 ? `<select id="pf" style="width:auto">${facs.map(([id, n]) => `<option value="${id}" ${id === fac ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<span class="mut">${esc(facs[0][1])}</span>`}<span id="pstats" class="mut"></span></div>
-    <p class="mut">Il gateway legge gli iscritti delle lezioni che segui o hai prenotato (ogni poche ore, e poco prima dell'inizio). Sono gli stessi dati pubblici che mostra l'app Technogym: nickname, foto, nome e cognome del profilo pubblico; chi ha il profilo privato resta anonimo (e se lo rende privato il nome viene cancellato). Tutto resta nel database del gateway (people.db).</p></div>
+  main.innerHTML = `<div class="card"><div class="row">${facs.length > 1 ? `<select id="pf" style="width:auto">${facs.map(([id, n]) => `<option value="${id}" ${id === fac ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<span class="mut">${esc(facs[0][1])}</span>`}<span id="pstats" class="mut"></span><button type="button" class="ibtn" id="pinfob" aria-expanded="false" aria-controls="pinfo" aria-label="Da dove vengono questi dati" title="Da dove vengono questi dati">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>')}</button></div>
+    <p class="infobox" id="pinfo" hidden>Il gateway legge gli iscritti delle lezioni che segui o hai prenotato (ogni poche ore, e poco prima dell'inizio). Sono gli stessi dati pubblici che mostra l'app Technogym: nickname, foto, nome e cognome del profilo pubblico; chi ha il profilo privato resta anonimo (e se lo rende privato il nome viene cancellato). Tutto resta nel database del gateway (people.db).</p></div>
     <section class="sec"><div class="sec-h"><h2>Compagni di corso</h2><input id="pq" placeholder="Cerca nome o nickname" style="flex:1 1 200px;max-width:300px"></div><div id="members" class="cards"></div></section>`;
   const loadMembers = async () => {
     try {
@@ -348,6 +367,8 @@ async function peopleView() {
       const st = await api('/people/stats'); if (stillHere(myView)) $('#pstats').textContent = `${st.members} ${i18n.t('soci')} · ${st.classes} ${i18n.t('lezioni')} · ${st.attendance} ${i18n.t('presenze')}`;
     } catch (e) { if (stillHere(myView)) $('#members').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
   };
+  // spiegazione dei dati dietro la (i) (Simone, 7/12/2026: «dovrebbe essere dietro a (i) icona»)
+  $('#pinfob').onclick = () => { const box = $('#pinfo'), open = box.hidden; box.hidden = !open; $('#pinfob').setAttribute('aria-expanded', String(open)); };
   if ($('#pf')) $('#pf').onchange = () => { fac = $('#pf').value; loadMembers(); };
   let t; $('#pq').oninput = () => { clearTimeout(t); t = setTimeout(loadMembers, 250); };
   loadMembers();
@@ -665,10 +686,12 @@ async function log() {
     <select id="llev" style="width:auto"><option value="">Tutti i livelli</option><option value="success">Successi</option><option value="warn">Avvisi</option><option value="error">Errori</option></select>
     <span class="sp"></span><button class="small" id="rf">Aggiorna</button></div><div id="loglist" class="log" style="margin-top:12px"></div></div>`;
   const myView = viewId;
+  if (bellLevel) { $('#llev').value = bellLevel; bellLevel = ''; } // aperto dalla campanella: solo avvisi o solo errori
   const load = async () => {
     const pid = $('#lsel').value, lev = $('#llev').value;
     let lines; try { lines = await api('/log?limit=500' + (pid ? '&profile=' + pid : '')); } catch (e) { return; }
     if (!stillHere(myView)) return;
+    markLogSeen(); refreshBell();
     lines = lines.filter(l => !lev || l.level === lev);
     $('#loglist').innerHTML = lines.map(l => `<div><span class="mut">${fmtD(l.time)}</span> <span class="lv-${l.level}">●</span> ${l.profileId ? `<b>${esc(names[l.profileId] || '')}</b> ` : ''}${esc(l.text)}</div>`).join('') || '<p class="mut">Nessuna attività.</p>';
   };

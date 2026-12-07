@@ -89,6 +89,13 @@ nav button.active{background:var(--on-hdr);color:var(--hdr)}
 .tool svg{width:18px;height:18px}
 .tool.active{background:var(--on-hdr);color:var(--hdr)}
 .tool.m-only{display:none}
+/* campanella dello stato del registro (0.2.24): blu = info, arancione = avvisi, rosso = errori */
+.tool.bell{gap:4px;padding:0 10px;color:#fff}
+.tool.bell[data-level="info"]{background:var(--blue)}
+.tool.bell[data-level="warn"]{background:var(--orange)}
+.tool.bell[data-level="error"]{background:var(--red)}
+.tool.bell .bcount{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.tool.bell[hidden],.tool.bell .bcount[hidden]{display:none}
 @media (hover:hover){nav button:not(.active):hover{background:var(--on-hdr-a)}.tool:hover{filter:brightness(1.12)}}
 @media (min-width:1024px){
   .brand{flex:0 1 auto}
@@ -275,6 +282,10 @@ tr:last-child>td,tr:last-child>th{border-bottom:0}
 .log>div{padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .log>div:last-child{border-bottom:0}
 .log>p{font-family:var(--font);font-size:14px;margin:4px 0}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;margin-left:-4px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--tint-t);cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+.ibtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ibtn[aria-expanded="true"]{background:var(--tint-a)}
+.infobox{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--card2);color:var(--mut);font-size:14px;line-height:1.45}
 .lv-success{color:var(--ok)}.lv-warn{color:var(--warn)}.lv-error{color:var(--err)}.lv-info{color:var(--mut)}
 .msg{padding:10px 14px;border-radius:12px;margin:10px 0;font-size:14px;font-weight:500}
 .msg.err{background:var(--red-a);color:var(--red-t)}.msg.ok{background:var(--green-a);color:var(--green-t)}

@@ -5,7 +5,7 @@ Le risposte hanno tutti i campi che l'app iOS decodifica (un campo mancante dà 
 perché non sono presenti»). Uso: python3 scripts/mockui.py [porta]   → http://localhost:8599 (login con qualunque utente/password)."""
 import json, sys, os, datetime as dt
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-from urllib.parse import urlparse
+from urllib.parse import urlparse, unquote
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "internal", "server", "static")
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8599
@@ -41,6 +41,22 @@ def holiday_list():   # festività nazionali dei prossimi 12 mesi (date fisse: b
 CLASSES.append({"id": "c3", "partitionDate": 20261102, "name": "Group Reformer", "start": iso(26), "end": iso(27), "startDate": local(26), "endDate": local(27), "numberOfParticipants": 0, "maxParticipants": 7, "availablePlaces": 7, "room": "Studio Reformer", "assignedTo": "ISTRUTTORE",
                 "closure": {"id": "cl1", "note": "Club chiuso per manutenzione"},
                 "tracked": {"id": "p1|c3|20261102", "profileId": "p1", "classId": "c3", "partitionDate": 20261102, "name": "Group Reformer", "start": iso(26), "end": iso(27), "state": "closed", "closureId": "cl1", "recurring": True, "attempts": 0, "lastMessage": "Centro chiuso: Club chiuso per manutenzione"}})
+# Registro: MOCK_LOG=info|warn|error sceglie la riga peggiore delle ultime ore (per provare i colori della campanella).
+_LV = os.environ.get("MOCK_LOG", "error")
+LOG = [{"time": iso(0), "level": "info", "profileId": "p1", "text": "Calendario aggiornato"},
+       {"time": iso(-1), "level": "success", "profileId": "p1", "text": "Prenotata Group Reformer"}]
+if _LV in ("warn", "error"): LOG.insert(0, {"time": iso(0), "level": "warn", "profileId": "p1", "text": "Rete lenta verso mywellness, riprovo"})
+if _LV == "error": LOG.insert(0, {"time": iso(0), "level": "error", "profileId": "p1", "text": "Prenotazione non riuscita: posti esauriti"})
+def log_summary(query):
+    since = now - dt.timedelta(hours=24)
+    for kv in query.split("&"):
+        if kv.startswith("since="):
+            try: since = max(since, dt.datetime.fromisoformat(unquote(kv[6:]).replace("Z", "+00:00")))
+            except ValueError: return 400, {"error": "since non valido: serve una data RFC 3339"}
+    rows = [l for l in LOG if dt.datetime.fromisoformat(l["time"]) > since]
+    w = sum(l["level"] == "warn" for l in rows); e = sum(l["level"] == "error" for l in rows)
+    bad = [l for l in rows if l["level"] in ("warn", "error")]
+    return {"level": "error" if e else "warn" if w else "info", "warnings": w, "errors": e, "since": since.isoformat(), "latest": bad[0] if bad else None}
 RULES = [{"id": "r", "pattern": "Reformer", "daysBefore": 3, "hour": 5, "minute": 1, "alsoAt": "07:01", "maxBookings": 3, "maxPerWeek": 2},
          {"id": "default", "pattern": "*", "daysBefore": 7, "hour": 5, "minute": 1, "maxBookings": 0}]
 
@@ -56,7 +72,8 @@ def route(method, path, query="", body=None):
     if p == "/api/v1/me": return {"user": USER, "version": "mock", "push": False, "myProfileId": "p1"}
     if p == "/api/v1/profiles": return [{"id": "p1", "userId": "u1", "label": "Daniela", "username": "prova@example.com", "facilityUrl": "https://example.com", "facilityId": "f1", "facilityName": "Wellness Town", "activeBookings": 1, "maxBookings": 5, "limits": [{"pattern": "Reformer", "active": 1, "max": 3, "perWeek": 2, "thisWeek": 1}]}]
     if p == "/api/v1/status": return {"version": "mock", "startedAt": iso(-5), "nextWake": iso(0), "profiles": 1, "items": 2, "activeItems": 1, "push": False, "telegram": True}
-    if p.startswith("/api/v1/log"): return []
+    if p == "/api/v1/log/summary": return log_summary(query)
+    if p.startswith("/api/v1/log"): return LOG
     if p.startswith("/api/v1/items"):
         return [{"id": "p1|c9|1", "profileId": "p1", "classId": "c9", "partitionDate": 20261105, "name": "Group Reformer", "start": iso(80), "end": iso(81), "state": "pending", "fireAt": iso(10), "fireTimes": [iso(10), iso(12)], "recurring": True, "attempts": 0, "lastMessage": ""},
                 CLASSES[2]["tracked"],

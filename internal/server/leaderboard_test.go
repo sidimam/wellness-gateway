@@ -4,15 +4,14 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"testing"
-	"time"
 
-	"github.com/sidimam/wellness-gateway/internal/engine"
 	"github.com/sidimam/wellness-gateway/internal/model"
 	"github.com/sidimam/wellness-gateway/internal/people"
 )
 
-// 0.2.20: la classifica vuota dice com'è andata l'ultima lettura (mai letta, vuota, errore) invece di «la legge ogni ora».
-func TestLeaderboardLastRead(t *testing.T) {
+// 0.2.24: il gateway non legge più la classifica MOVEs, ma /people/leaderboard resta per le build 26–30 dell'app:
+// risponde 200 con entries vuote (mai null) e lastRead null, per settimana e mese.
+func TestLeaderboardWithoutReads(t *testing.T) {
 	s, h := testServer(t)
 	db, err := people.Open(t.TempDir())
 	if err != nil {
@@ -26,7 +25,7 @@ func TestLeaderboardLastRead(t *testing.T) {
 		return nil
 	})
 	tok := s.issueDevice(usr.ID, "Web UI", false)
-	get := func(trend string) map[string]any {
+	for _, trend := range []string{"week", "month"} {
 		r := httptest.NewRequest("GET", "/api/v1/people/leaderboard?facility=wt&trend="+trend, nil)
 		r.Header.Set("Authorization", "Bearer "+tok)
 		w := httptest.NewRecorder()
@@ -35,23 +34,18 @@ func TestLeaderboardLastRead(t *testing.T) {
 			t.Fatalf("%s: %d %s", trend, w.Code, w.Body.String())
 		}
 		var out map[string]any
-		_ = json.Unmarshal(w.Body.Bytes(), &out)
-		return out
-	}
-	if out := get("week"); out["lastRead"] != nil || len(out["entries"].([]any)) != 0 {
-		t.Fatalf("mai letta: %v", out)
-	}
-	at := time.Date(2026, 12, 6, 16, 14, 0, 0, time.UTC)
-	s.Engine.SetLeaderboardRead("wt", "week", engine.LeaderboardRead{At: at})
-	s.Engine.SetLeaderboardRead("wt", "month", engine.LeaderboardRead{At: at, Error: "HTTP 500"})
-	w := get("week")["lastRead"].(map[string]any)
-	if w["at"] != "2026-12-06T16:14:00Z" || w["entries"].(float64) != 0 || w["error"] != nil {
-		t.Fatalf("settimana vuota: %v", w)
-	}
-	if m := get("month")["lastRead"].(map[string]any); m["error"] != "HTTP 500" {
-		t.Fatalf("mese con errore: %v", m)
-	}
-	if lr, ok := s.Engine.LastLeaderboardRead("altro", "week"); ok || !lr.At.IsZero() {
-		t.Fatalf("centro mai letto: %v %v", lr, ok)
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		entries, ok := out["entries"].([]any)
+		if !ok || len(entries) != 0 {
+			t.Fatalf("%s: entries %v", trend, out["entries"])
+		}
+		if v, present := out["lastRead"]; !present || v != nil {
+			t.Fatalf("%s: lastRead %v (presente: %v)", trend, v, present)
+		}
+		if out["trend"] != trend {
+			t.Fatalf("%s: trend %v", trend, out["trend"])
+		}
 	}
 }

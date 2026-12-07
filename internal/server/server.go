@@ -211,6 +211,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/settings", auth(s.putSettings))      // personali (tutti) o predefinite (?scope=default, admin)
 	mux.HandleFunc("DELETE /api/v1/settings", auth(s.resetSettings)) // torna alle predefinite
 	mux.HandleFunc("GET /api/v1/log", auth(s.getLog))
+	mux.HandleFunc("GET /api/v1/log/summary", auth(s.logSummary))
 	mux.HandleFunc("GET /api/v1/security", auth(s.security))          // livello di sicurezza (amministratori, anche dall'app)
 	mux.HandleFunc("GET /api/sicurezza/riepilogo", s.securitySummary) // solo i numeri, con POSTURE_TOKEN (Homepage, 0.2.20)
 	mux.HandleFunc("GET /api/v1/closures", auth(s.listClosures))      // chiusure del centro (0.2.16)
@@ -1374,15 +1375,9 @@ func (s *Server) getLog(w http.ResponseWriter, r *http.Request, p principal) {
 	}
 	out := []model.LogLine{}
 	s.Store.Read(func(st *model.State) {
-		vis := map[string]bool{}
-		for _, pr := range st.Profiles {
-			vis[pr.ID] = engine.Visible(pr, p.user.ID, p.seesAll())
-		}
+		visible := logVisibility(st, p)
 		for _, l := range st.Log {
-			if l.ProfileID != "" && !vis[l.ProfileID] {
-				continue
-			}
-			if l.ProfileID == "" && !p.seesAll() { // righe generali (utenti, email, avvio): solo all'amministratore (0.2.14)
+			if !visible(l) {
 				continue
 			}
 			if pid != "" && l.ProfileID != pid {
@@ -1395,6 +1390,76 @@ func (s *Server) getLog(w http.ResponseWriter, r *http.Request, p principal) {
 		}
 	})
 	writeJSON(w, 200, out)
+}
+
+// logVisibility dice quali righe del registro vede il chiamante: quelle dei profili visibili e, solo all'amministratore,
+// le righe generali (utenti, email, avvio; 0.2.14). La usano il registro e il riepilogo della campanella.
+func logVisibility(st *model.State, p principal) func(model.LogLine) bool {
+	vis := map[string]bool{}
+	for _, pr := range st.Profiles {
+		vis[pr.ID] = engine.Visible(pr, p.user.ID, p.seesAll())
+	}
+	all := p.seesAll()
+	return func(l model.LogLine) bool {
+		if l.ProfileID == "" {
+			return all
+		}
+		return vis[l.ProfileID]
+	}
+}
+
+// logSummaryWindow è quanto indietro guarda la campanella quando il Registro non è mai stato aperto.
+const logSummaryWindow = 24 * time.Hour
+
+// logSummary (0.2.24) dà lo stato della campanella accanto a Registro, nella web UI e nell'app: il livello peggiore tra
+// le righe visibili al chiamante dopo since. since (RFC 3339) è l'ultima apertura del Registro su quel dispositivo; se
+// manca, o è più vecchio di 24 ore, si guardano le ultime 24 ore. level = "error" con almeno un errore, "warn" con almeno
+// un avviso, altrimenti "info". latest è l'avviso o l'errore più recente (null se non ce ne sono).
+func (s *Server) logSummary(w http.ResponseWriter, r *http.Request, p principal) {
+	now := time.Now()
+	since := now.Add(-logSummaryWindow)
+	if v := r.URL.Query().Get("since"); v != "" {
+		t, err := time.Parse(time.RFC3339, v)
+		if err != nil {
+			writeErr(w, 400, "since non valido: serve una data RFC 3339")
+			return
+		}
+		if t.After(now) {
+			t = now
+		}
+		if t.After(since) {
+			since = t
+		}
+	}
+	var warnings, errs int
+	var latest *model.LogLine
+	s.Store.Read(func(st *model.State) {
+		visible := logVisibility(st, p)
+		for _, l := range st.Log {
+			if !l.Time.After(since) || !visible(l) {
+				continue
+			}
+			switch l.Level {
+			case "warn":
+				warnings++
+			case "error":
+				errs++
+			default:
+				continue
+			}
+			if latest == nil || l.Time.After(latest.Time) {
+				c := l
+				latest = &c
+			}
+		}
+	})
+	level := "info"
+	if errs > 0 {
+		level = "error"
+	} else if warnings > 0 {
+		level = "warn"
+	}
+	writeJSON(w, 200, map[string]any{"level": level, "warnings": warnings, "errors": errs, "since": since.UTC(), "latest": latest})
 }
 
 func (s *Server) listUsers(w http.ResponseWriter, r *http.Request, p principal) {
@@ -1765,11 +1830,9 @@ func (s *Server) peopleLeaderboard(w http.ResponseWriter, r *http.Request, p pri
 		return
 	}
 	periods, _ := s.Engine.People.Periods(r.Context(), f, trend)
-	out := map[string]any{"facilityId": f, "trend": trend, "period": period, "periods": periods, "entries": rows, "lastRead": nil}
-	if lr, ok := s.Engine.LastLeaderboardRead(f, trend); ok {
-		out["lastRead"] = lr // esito dell'ultima lettura oraria (dall'avvio del gateway)
-	}
-	writeJSON(w, 200, out)
+	// Dalla 0.2.24 il gateway non legge più la classifica: restano le righe già salvate in people.db (per Wellness Town
+	// nessuna) e lastRead è sempre null. L'endpoint resta per le build 26–30 dell'app, che lo chiamano ancora.
+	writeJSON(w, 200, map[string]any{"facilityId": f, "trend": trend, "period": period, "periods": periods, "entries": rows, "lastRead": nil})
 }
 
 func (s *Server) peopleStats(w http.ResponseWriter, r *http.Request, p principal) {

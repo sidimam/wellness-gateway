@@ -28,7 +28,6 @@ var (
 	coreURL = "https://core.mywellness.com"
 	calURL  = "https://calendar.mywellness.com"
 	svcURL  = "https://services.mywellness.com"
-	lbURL   = "https://leaderboards.mywellness.com"
 )
 
 // Rome è il fuso del centro.
@@ -637,36 +636,6 @@ func firstStr(m map[string]any, keys ...string) string {
 		}
 	}
 	return ""
-}
-
-// LeaderboardEntry è una riga della classifica MOVEs del centro (quella dell'app Technogym → Sfide).
-type LeaderboardEntry struct {
-	Position   int    `json:"position"`
-	NickName   string `json:"nickName"`
-	PictureURL string `json:"pictureUrl"`
-	Moves      int    `json:"moves"`
-}
-
-// Leaderboard legge la classifica MOVEs di un centro: trend "week" o "month", date = yyyymmdd (intero).
-func (c *Client) Leaderboard(ctx context.Context, sess *Session, facilityID, trend string, date int) ([]LeaderboardEntry, error) {
-	path := fmt.Sprintf("/leaderboard/%s/moves/%s/%d", facilityID, trend, date)
-	data, resp, err := c.do(ctx, http.MethodGet, lbURL, path, url.Values{"limit": {"100"}}, nil, sess)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &APIError{Status: resp.StatusCode, Message: "errore classifica: " + strings.TrimSpace(string(data))}
-	}
-	var out struct {
-		Leaderboard []LeaderboardEntry `json:"leaderboard"`
-	}
-	if err := json.Unmarshal(data, &out); err != nil {
-		return nil, &APIError{Status: resp.StatusCode, Message: "formato classifica non riconosciuto"}
-	}
-	for i := range out.Leaderboard {
-		out.Leaderboard[i].PictureURL = strings.Replace(out.Leaderboard[i].PictureURL, "http://", "https://", 1)
-	}
-	return out.Leaderboard, nil
 }
 
 // PublicName è il nome di un socio come lo mostra il suo profilo pubblico mywellness (quello che vede

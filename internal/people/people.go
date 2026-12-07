@@ -206,26 +206,6 @@ func (d *DB) RecordParticipants(ctx context.Context, meta ClassMeta, parts []myw
 	return tx.Commit()
 }
 
-// RecordLeaderboard salva la classifica di un periodo (sostituendo le posizioni precedenti dello stesso periodo).
-func (d *DB) RecordLeaderboard(ctx context.Context, facilityID, trend, period string, entries []mywellness.LeaderboardEntry) error {
-	tx, err := d.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.Exec(`DELETE FROM leaderboard WHERE facility_id=? AND trend=? AND period=?`, facilityID, trend, period); err != nil {
-		return err
-	}
-	now := time.Now().UTC().Format(time.RFC3339)
-	for _, e := range entries {
-		if _, err := tx.Exec(`INSERT INTO leaderboard(facility_id,trend,period,position,nick_name,picture_url,moves,observed_at) VALUES(?,?,?,?,?,?,?,?)`,
-			facilityID, trend, period, e.Position, e.NickName, e.PictureURL, e.Moves, now); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
-}
-
 // MemberView è un socio con le statistiche di presenza ricavate dal database.
 type MemberView struct {
 	ID         string         `json:"id"`
