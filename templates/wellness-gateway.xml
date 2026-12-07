@@ -21,7 +21,10 @@
   <DonateLink/>
   <Beta>False</Beta>
   <Date>2026-12-07</Date>
-  <Changes>### 2026-12-07 (v0.2.21)
+  <Changes>### 2026-12-07 (v0.2.22)
+- Web UI, People: when the weekly MOVEs leaderboard is empty the card shows a short line; the details of the last read open from an (i) button next to the title (works with touch on iPhone and iPad).
+
+### 2026-12-07 (v0.2.21)
 - Web UI: People shows only the weekly MOVEs leaderboard (the week/month choice is gone; the API is unchanged). Settings sections fold open and closed, and the browser remembers which are open. The engine writes once per start the field names (never the values) of the mywellness public profile to the log.
 
 ### 2026-12-07 (v0.2.20)

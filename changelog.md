@@ -5,6 +5,10 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **v0.2.22: in Persone il dettaglio dell'ultima lettura della classifica dietro (i).** Simone: «pubblica gateway e
+  app» (via portato dalla sessione dell'app). Codice in `5e48166` e `148a042` (voci più sotto); in questo commit il
+  rilascio: `templates/wellness-gateway.xml` (v0.2.22 nelle Changes), `wiki/Changelog.md` (v0.2.22), `wiki/Web-UI.md`
+  (voce Persone). Il difetto di `deleteUser` resta da correggere: in questa versione non c'è.
 - **Persone: la card della classifica torna, il dettaglio dell'ultima lettura sta dietro (i)** (non ancora rilasciata).
   Simone ha precisato la richiesta della voce qui sotto: «mettilo dietro la (i) icona». Annulla la rimozione del commit
   `5e48166` (file ripresi da `2b17971`, senza riscrivere la storia) e cambia solo la parte vuota della card.

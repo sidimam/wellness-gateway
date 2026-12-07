@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.22 (2026-12-07)
+Web UI only; no change to the API or the booking engine.
+- **People**: when the weekly MOVEs leaderboard is empty the card shows one short line (*Classifica vuota.*, *Ultima lettura non riuscita.* or *Non ancora letta.*). The full explanation of the last hourly read (`lastRead`) opens in a box under the title from an **(i)** button next to it, and closes with a second tap. It is a real button (`aria-expanded`), so it works with touch in Safari on iPhone and iPad and from the keyboard. With data the card shows podium, table and saved weeks as before.
+
 ## v0.2.21 (2026-12-07)
 Web UI and one log line; no change to the API or the booking engine.
 - **People**: only the weekly MOVEs leaderboard (*Classifica MOVEs settimanale*, like the Technogym app); the week/month selector is gone. The gateway still stores the monthly one and `GET /people/leaderboard?trend=month` still works.
