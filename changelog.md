@@ -5,6 +5,20 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **0.2.23 in produzione su Unraid** (tag annotato `v0.2.23` su `c2a734a`). Codice in `f5a4799`, `0ae5540` e `d21bdf2`,
+  rilascio in `c2a734a`; questa voce nel commit successivo. Pubblicata dalla sessione dell'app dopo il «Sì, pubblica» di Simone.
+  - **CI.** Run del tag `47799057294` verde (test e immagine; Trivy non ha bloccato niente su amd64 e arm64). Immagine `0.2.23`
+    con revisione `c2a734a`.
+  - **Deploy.** Nessuna prenotazione in partenza prima del 12/12 (5 in attesa, prima apertura il 12/12 alle 05:01). Prima
+    `state.json.bak-0.2.22-202612071123` (0600) e `my-wellness-gateway.xml.bak-0.2.22-202612071123`, poi nel template il tag
+    `0.2.23` (il `diff` cambia solo `<Repository>`), `docker pull` e `update_container` lanciato da solo (exit 0).
+  - **Verifica.** `healthy` dopo 5 s, `/healthz` `v0.2.23` in LAN e da booking.manieridimambro.it, «APNs attivo …
+    production=true», «Telegram attivo», «riepilogo di sicurezza attivo»; `no-new-privileges`, `CapDrop ALL` +
+    CHOWN/SETUID/SETGID come prima. La pulizia all'avvio non ha scritto niente (nessuna riga nel registro): proprietari dei
+    profili, dispositivi, utenti e impostazioni uguali al backup (`jq` + `diff`). `app.js` servito dal dominio pubblico
+    identico a quello del repo, senza codice della classifica.
+  - **NAS.** Tolto `my-wellness-gateway.xml.bak-0.2.20-202612071010`; restano template `bak-0.2.21-…` e `bak-0.2.22-…`,
+    stato `bak-0.2.21-…`, `bak-0.2.22-…`, `bak-owners-…` (unica copia con `admin`) e `pre-0.2.15`.
 - **v0.2.23: deleteUser ripulisce proprietari, dispositivi e impostazioni; classifica MOVEs tolta dalla web UI.** Simone,
   nella sessione dell'app: «Sì, pubblica» (gateway 0.2.23 e app build 31 insieme). Codice in `f5a4799`, `0ae5540` e
   `d21bdf2` (voci più sotto); in questo commit il rilascio: `templates/wellness-gateway.xml` (v0.2.23 nelle Changes),
