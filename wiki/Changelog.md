@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.21 (2026-12-07)
+Web UI and one log line; no change to the API or the booking engine.
+- **People**: only the weekly MOVEs leaderboard (*Classifica MOVEs settimanale*, like the Technogym app); the week/month selector is gone. The gateway still stores the monthly one and `GET /people/leaderboard?trend=month` still works.
+- **Settings**: every section (Aspetto e lingua, Livello di sicurezza, Chiusure del centro, Motore e regole di prenotazione, Stato) folds open and closed (native `<details>`, works in Safari on Mac, iPhone and iPad). Sections start closed; the security level chip and the version stay visible in the closed headers. The browser remembers which are open (`localStorage` key `wg.folds`); without storage they simply start closed.
+- **Public profile fields**: once per start the engine logs the *names* of the fields of the mywellness public profile (never the values), to find out whether it carries a club join date for a possible *Nuovi iscritti* list. The participant lists have none.
+
 ## v0.2.20 (2026-12-07)
 - **Security level summary for Homepage**: `GET /api/sicurezza/riepilogo` with `Authorization: Bearer <POSTURE_TOKEN>` returns only the numbers of the security level (`app, versione, punteggio, livello, ok, attenzione, problemi, quando`), computed exactly like Settings → Livello di sicurezza. Read-only token from the environment (`POSTURE_TOKEN`, on Unraid via `--env-file`); empty → 404, wrong → 401 counted in the per-address login lockout. See [API Reference](API-Reference) and [Security](Security).
 - **People**: the leaderboard card says what happened at the last hourly read (not read yet, read but empty, or the error) instead of an empty period selector; `GET /people/leaderboard` returns `lastRead`. mywellness's public leaderboard service still answers an empty list for Wellness Town.

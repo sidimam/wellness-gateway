@@ -5,6 +5,11 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **v0.2.21: classifica solo settimanale, Impostazioni richiudibili, nomi dei campi del profilo pubblico nel
+  registro.** Simone: «Sì, pubblica». Codice nel commit `cbdbc6b` (voce più sotto); in questo commit il rilascio:
+  `templates/wellness-gateway.xml` (v0.2.21 nelle Changes), `wiki/Changelog.md` (v0.2.21), `wiki/Web-UI.md` (nuova voce
+  **Persone**, sezioni richiudibili in Impostazioni). Il difetto di `deleteUser` (non toglie l'utente dagli
+  `ownerUserIds`) resta da correggere: in questa versione non c'è.
 - **Produzione: profili Simone e Sofia ai loro utenti, utente `admin` cancellato** (solo dati, nessuna nuova versione:
   resta la 0.2.20). Simone: «Simone va a sdimambro e Sofia va a sofdimambro (utente normale)», dopo aver approvato la
   cancellazione di `admin` e aver reso amministratore `sdimambro`.
