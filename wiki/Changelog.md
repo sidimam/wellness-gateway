@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.24 (2026-12-07)
+No change to the booking engine.
+- **MOVEs leaderboard no longer read**: the people collector stops calling the mywellness leaderboard service every hour (it always answered an empty list for this club). `GET /people/leaderboard` stays for app builds up to 30, with the saved entries (empty) and `lastRead: null`; `leaderboard: []` stays in the member card.
+- **New `GET /api/v1/log/summary[?since]`**: worst level (`info`/`warn`/`error`), counts and newest warning or error among the log lines the caller can see, at most 24 h back.
+- **Web UI**: a status bell before *Registro* in the top bar — blue, orange or red with the count; tapping it opens the Registro filtered on that level, and opening the Registro turns it blue. In *Persone* the note on where the data comes from now opens from an **(i)** button.
+
 ## v0.2.23 (2026-12-07)
 No change to the API replies or to the booking engine.
 - **Deleting a user** (`DELETE /users/{id}`) now also removes them from the owners of private profiles (`ownerUserIds`), from the devices (login and push) and from personal settings. Up to 0.2.22 the id stayed in `ownerUserIds` and `userSettings`. A private profile that would be left without owners goes to the profile's own user or, if it has none, to the administrators: an empty list would turn it into a family profile whose notifications go to every device.

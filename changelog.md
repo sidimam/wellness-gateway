@@ -5,6 +5,10 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **Rilascio v0.2.24** (codice nel commit `4d63c01`, voce qui sotto; questa voce nel commit del rilascio, con il tag annotato
+  `v0.2.24`). Documenti: README (People: la classifica non si legge più), wiki Architecture (raccoglitore senza classifica),
+  API-Reference (`/log/summary`, `lastRead` sempre `null`), Web-UI (campanella, (i) di Persone), Changelog; `<Changes>` del
+  template Unraid.
 - **Niente più lettura oraria della classifica MOVEs; campanella dello stato del registro; testo di Persone dietro (i)**
   (codice per la 0.2.24, non ancora pubblicato). Simone: «ferma la lettura oraria della classifica. elimina eventuali immagini
   vecchie», poi, sulla card di Persone: «dovrebbe essere dietro a (i) icona. inoltre in alto vicino a Registro aggiungi la

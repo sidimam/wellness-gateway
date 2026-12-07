@@ -21,7 +21,12 @@
   <DonateLink/>
   <Beta>False</Beta>
   <Date>2026-12-07</Date>
-  <Changes>### 2026-12-07 (v0.2.23)
+  <Changes>### 2026-12-07 (v0.2.24)
+- The hourly read of the MOVEs leaderboard is gone (mywellness always returned it empty); old app builds still get an empty reply.
+- Web UI: status bell next to Registro (blue info, orange warnings, red errors, with the count); the People note opens from an (i) button.
+- New API: GET /api/v1/log/summary.
+
+### 2026-12-07 (v0.2.23)
 - Deleting a user also removes them from the owners of private profiles, from devices and from personal settings; at startup the gateway cleans references to users that no longer exist.
 - Web UI, People: the MOVEs leaderboard is no longer shown (card, positions in the member card, badges). API replies unchanged.
 
