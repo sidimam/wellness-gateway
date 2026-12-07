@@ -5,6 +5,25 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **Web UI: la classifica MOVEs non si vede più da nessuna parte** (per la 0.2.23, non pubblicato). Simone, sulla card
+  «Classifica MOVEs settimanale» con (i) e «Classifica vuota.»: «non lo voglio più vedere né in web né in app».
+  - **Cosa.** In Persone tolti la card intera (titolo, (i), riquadro del dettaglio, podio, elenco, selettore del
+    periodo), `loadLB`, `lbShort`, `lbInfo`, `cap1` e i gestori di `#lbi` e `#pperiod`; nella frase introduttiva tolta
+    «e la classifica MOVEs del centro (ogni ora)». Nelle schede dei soci tolti i badge 🏆 settimana/mese; nella scheda
+    del socio tolta la tabella «Classifica MOVEs». In `app.css` tolte le regole `.ibtn` e `.lbinfo`; in `i18n.js` tolte
+    le chiavi usate solo lì ('Classifica MOVEs', 'Classifica MOVEs settimanale', 'mese' e le nove della lettura
+    oraria) e aggiornata la chiave della frase introduttiva nelle quattro lingue. 'settimana' resta (limiti settimanali).
+  - **Non toccati.** `GET /people/leaderboard`, la lettura oraria (`collectLeaderboards`) e i campi
+    `bestWeekPosition`/`bestMonthPosition`/`leaderboard` delle API: le build 29 e 30 dell'app li chiamano ancora. Costo:
+    4 richieste autenticate a mywellness all'ora per centro (settimana e mese, corrente e precedente: 96 al giorno con un
+    solo centro), con la sessione di un profilo già aperta per le prenotazioni; in produzione rispondono vuote
+    (`leaderboard` in `people.db` ha 0 righe).
+  - **Prove.** `scripts/mockui.py` sulla porta 8599 nel browser integrato, asset ricaricati senza cache: Persone senza
+    card né elementi `#lb`/`#lbi`/`#lbinfo`/`#pperiod`/`#podium`, nessuna regola `.ibtn`/`.lbinfo` caricata, nessuna
+    richiesta a `/people/leaderboard`, console senza errori. Con posizioni in classifica iniettate nelle risposte
+    (`bestWeekPosition`, `leaderboard`): nessun 🏆 nelle schede e nella scheda del socio solo nome, prossime lezioni e
+    lezioni passate. In inglese la frase introduttiva è tradotta. `node --check` di `app.js` e `i18n.js`, `go test ./...`
+    verdi.
 - **deleteUser: l'utente eliminato non resta più nei profili e nelle impostazioni** (per la 0.2.23, non pubblicato).
   Simone: «correggi deleteuser». Fino alla 0.2.22 eliminare un utente toglieva i suoi dispositivi e lo scollegava dal
   profilo (`userId`), ma lo lasciava in `ownerUserIds` dei profili privati e in `userSettings`.
