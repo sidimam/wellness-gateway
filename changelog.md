@@ -5,6 +5,29 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **0.2.20 in produzione su Unraid** (tag annotato `v0.2.20` su `2b69cfb`). Codice, template e documenti in `2b69cfb`;
+  questa voce nel commit successivo.
+  - **CI.** Run di `main` `47772528210` e run del tag `47773044264` verdi; Trivy 0 vulnerabilità su amd64 e arm64
+    (Alpine 3.24.4, binario Go). `0.2.20` = `latest` = `sha256:f04bdb33…`, revisione `2b69cfb`.
+  - **Deploy.** Prima `state.json.bak-0.2.19-202612070835` (0600) e `my-wellness-gateway.xml.bak-20261207-posture`, poi nel
+    template di produzione tag `0.2.20` e `--env-file=/boot/config/secrets/posture-wellness.env` in coda agli Extra
+    Parameters (il `diff` col backup cambia solo quelle due righe; nessuna variabile `POSTURE_TOKEN` nel template), e
+    `update_container`. Esito: `healthy`, «APNs attivo … production=true», «Telegram attivo», «riepilogo di sicurezza
+    attivo», `/healthz` `v0.2.20`; `no-new-privileges`, `CapDrop ALL` + CHOWN/SETUID/SETGID, 256 MiB; dentro il container
+    `POSTURE_TOKEN` presente (64 caratteri, valore mai stampato).
+  - **Prova finale da Unraid** con `Host: 192.168.0.100:8585` e il token letto dal file: `200`
+    `{"app":"Wellness Gateway","versione":"v0.2.20","punteggio":92,"livello":"alto","ok":16,"attenzione":3,"problemi":0,…}`
+    con `Content-Type: application/json` e `Cache-Control: no-store`; token `x` → 401, senza header → 401, il token su
+    `/api/v1/security` → 401. Il token non compare nel log del container. Il punteggio della card non si è potuto leggere
+    in produzione senza credenziali di amministratore: coincide per costruzione (stessa `posture.Evaluate` sugli stessi
+    fatti, verificato dal test e dal confronto 97/97 nel container locale).
+  - **Nota.** `versione` è `Version` com'è, quindi con la «v» (`v0.2.20`), come `/healthz` e la card; l'esempio del
+    contratto scrive `0.2.20`.
+  - **Pulizia.** Sul NAS tolti `state.json.bak-0.2.17-202612061321` e `my-wellness-gateway.xml.bak-0.2.17-202612061321`
+    (ultimi due per file); resta `state.json.pre-0.2.15`.
+  - **Fuori dal repo.** Wiki (`1ea3a50`: API Reference, Configuration, Security, Changelog v0.2.20); kit (template di
+    produzione `0.2.20` con l'`--env-file`, stato dopo l'aggiornamento, template del repo, manuale rigenerato; voce in
+    `WellnessBooking/changelog.md`); `WellnessGateway/README.md`.
 - **v0.2.20: riepilogo del livello di sicurezza per Homepage** (`GET /api/sicurezza/riepilogo`). Simone: «fai una
   sezione che raccoglie le security posture di vari servizi (icloud control, unraid, wellness. ecc...) in basso per
   rendermi conto della situazione». Homepage legge ogni app con un token dedicato in sola lettura, mai con le credenziali
