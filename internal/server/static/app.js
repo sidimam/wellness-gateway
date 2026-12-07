@@ -330,43 +330,16 @@ async function drawMember(id) {
     dlg.querySelectorAll('[data-class]').forEach(tr => tr.onclick = () => { const [cid, pd] = tr.dataset.class.split('|'); const a = r.attendance.find(x => x.classId === cid && String(x.partitionDate) === pd); navPush(() => drawParticipants(currentProfile, { id: cid, partitionDate: +pd, name: a.name, start: a.start, room: a.room, assignedTo: a.trainer })); });
   } catch (e) { dlg.innerHTML = `<div class="dlg"><p class="msg err">${esc(e.message)}</p><button type="button" class="small" id="zclose">Chiudi</button></div>`; dlg.querySelector('#zclose').onclick = () => dlg.close(); }
 }
-// Classifica vuota: dice cosa è successo davvero all'ultima lettura oraria. Per Wellness Town il servizio pubblico delle
-// classifiche mywellness risponde vuoto dalla 0.2.1; la «Classifica settimanale» dell'app Technogym arriva da un altro servizio.
-function lbEmpty(lr) {
-  const at = lr && lr.at ? new Date(lr.at).toLocaleTimeString(i18n.lang, { hour: '2-digit', minute: '2-digit' }) : '';
-  let msg;
-  if (!lr) msg = i18n.t('non ancora letta: la prima lettura parte poco dopo l\'avvio del gateway, poi ogni ora (serve un login mywellness riuscito).');
-  else if (lr.error) msg = `${i18n.t('lettura delle')} ${at} ${i18n.t('non riuscita')}: ${esc(lr.error)}`;
-  else msg = `${i18n.t('alle')} ${at} ${i18n.t('mywellness ha risposto con una classifica vuota per questo centro. Il servizio pubblico delle classifiche non pubblica i MOVEs di questo centro; quella dell\'app Technogym arriva da un servizio diverso, non ancora collegato al gateway. Il gateway riprova ogni ora.')}`;
-  // il titolo della card dice già «settimanale»: il messaggio parte da solo, con la maiuscola in ogni lingua
-  return `<p class="mut" style="max-width:640px;text-align:center">${msg.charAt(0).toUpperCase() + msg.slice(1)}</p>`;
-}
 async function peopleView() {
   if (!profiles.length) return dashboard();
   const myView = viewId;
   const facs = [...new Map(profiles.map(p => [p.facilityId, p.facilityName])).entries()];
-  // una sola classifica, quella settimanale (come la «Classifica settimanale» dell'app Technogym): Simone ha chiesto di
-  // togliere la scelta settimana/mese. Il gateway salva ancora anche la mensile (API ?trend=month).
-  let fac = (profiles.find(p => p.id === currentProfile) || profiles[0]).facilityId, period = '';
-  const trend = 'week';
+  // niente card della classifica MOVEs (Simone, 7/12/2026: «toglilo»): mywellness la dà vuota per questo centro. L'API
+  // /people/leaderboard e la lettura oraria restano per l'app; la scheda del socio mostra le sue posizioni se ci sono.
+  let fac = (profiles.find(p => p.id === currentProfile) || profiles[0]).facilityId;
   main.innerHTML = `<div class="card"><div class="row">${facs.length > 1 ? `<select id="pf" style="width:auto">${facs.map(([id, n]) => `<option value="${id}" ${id === fac ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<span class="mut">${esc(facs[0][1])}</span>`}<span id="pstats" class="mut"></span></div>
     <p class="mut">Il gateway legge gli iscritti delle lezioni che segui o hai prenotato (ogni poche ore, e poco prima dell'inizio) e la classifica MOVEs del centro (ogni ora). Sono gli stessi dati pubblici che mostra l'app Technogym: nickname, foto, nome e cognome del profilo pubblico; chi ha il profilo privato resta anonimo (e se lo rende privato il nome viene cancellato). Tutto resta nel database del gateway (people.db).</p></div>
-    <div class="card"><div class="row"><h2 style="margin:0">Classifica MOVEs settimanale</h2><select id="pperiod" style="width:auto" aria-label="Settimana"></select></div><div id="podium" class="row" style="justify-content:center;gap:24px;margin:14px 0"></div><div id="lb"></div></div>
     <section class="sec"><div class="sec-h"><h2>Compagni di corso</h2><input id="pq" placeholder="Cerca nome o nickname" style="flex:1 1 200px;max-width:300px"></div><div id="members" class="cards"></div></section>`;
-  const loadLB = async () => {
-    try {
-      const r = await api(`/people/leaderboard?facility=${encodeURIComponent(fac)}&trend=${trend}${period ? '&period=' + encodeURIComponent(period) : ''}`);
-      if (!stillHere(myView)) return;
-      period = r.period;
-      // senza periodi salvati il selettore del periodo non serve (prima mostrava «—» e sembrava rotto)
-      $('#pperiod').innerHTML = r.periods.map(p => `<option value="${esc(p)}" ${p === r.period ? 'selected' : ''}>${esc(p)}</option>`).join('');
-      $('#pperiod').hidden = !r.periods.length;
-      const top = r.entries.slice(0, 3), rest = r.entries.slice(3);
-      $('#podium').innerHTML = top.length ? top.map(e => `<div style="text-align:center;cursor:${e.memberId ? 'pointer' : 'default'}" ${e.memberId ? `data-member="${esc(e.memberId)}"` : ''}><div class="mut">${e.position}</div>${avatar({ thumbUrl: e.pictureUrl }, e.nickName, e.position === 1 ? 88 : 72)}<div><b>${esc(e.nickName)}</b></div><div style="font-size:22px;font-weight:700">${e.moves}</div></div>`).join('') : lbEmpty(r.lastRead);
-      $('#lb').innerHTML = rest.length ? `<table>${rest.map(e => `<tr ${e.memberId ? `data-member="${esc(e.memberId)}" style="cursor:pointer"` : ''}><td style="width:40px">${e.position}</td><td class="row" style="gap:8px">${avatar({ thumbUrl: e.pictureUrl }, e.nickName, 28)}${esc(e.nickName)}</td><td style="text-align:right"><b>${e.moves}</b> MOVEs</td></tr>`).join('')}</table>` : '';
-      bindMemberCards(main);
-    } catch (e) { if (stillHere(myView)) $('#lb').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
-  };
   const loadMembers = async () => {
     try {
       const list = await api(`/people/members?facility=${encodeURIComponent(fac)}&q=${encodeURIComponent($('#pq').value)}&limit=300`);
@@ -376,10 +349,9 @@ async function peopleView() {
       const st = await api('/people/stats'); if (stillHere(myView)) $('#pstats').textContent = `${st.members} ${i18n.t('soci')} · ${st.classes} ${i18n.t('lezioni')} · ${st.attendance} ${i18n.t('presenze')}`;
     } catch (e) { if (stillHere(myView)) $('#members').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
   };
-  if ($('#pf')) $('#pf').onchange = () => { fac = $('#pf').value; period = ''; loadLB(); loadMembers(); };
-  $('#pperiod').onchange = () => { period = $('#pperiod').value; loadLB(); };
+  if ($('#pf')) $('#pf').onchange = () => { fac = $('#pf').value; loadMembers(); };
   let t; $('#pq').oninput = () => { clearTimeout(t); t = setTimeout(loadMembers, 250); };
-  loadLB(); loadMembers();
+  loadMembers();
 }
 
 /* ---------- scheda profilo mywellness (dati normalizzati dal gateway, formattati nella lingua della UI) ---------- */

@@ -5,6 +5,20 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **Persone: tolta la card «Classifica MOVEs settimanale»** (non ancora rilasciata). Simone, con lo screenshot della card
+  che diceva «Alle 10:14 mywellness ha risposto con una classifica vuota per questo centro…»: «toglilo.»
+  - **Cosa.** Dalla pagina Persone spariscono titolo, podio, tabella, selettore delle settimane e messaggio di `lastRead`;
+    la pagina non chiama più `/people/leaderboard`. Tolti `lbEmpty`, `loadLB` e le traduzioni usate solo lì (anche
+    «Settimanale»/«Mensile», rimaste dalla 0.2.20). Il resto della pagina è invariato, compreso il testo introduttivo,
+    che dice ancora che il gateway legge la classifica ogni ora (è vero).
+  - **Restano.** `GET /people/leaderboard` e la lettura oraria, perché l'app 1.3.0 (29) la chiama ancora; nella scheda del
+    socio la tabella «Classifica MOVEs» (compare solo se il socio ha posizioni salvate, oggi mai per Wellness Town) e i
+    badge 🏆 settimana/mese nelle schede dei soci, che si basano sugli stessi dati.
+  - **File.** `internal/server/static/app.js`, `internal/server/static/i18n.js`.
+  - **Prove.** `gofmt`, `go vet`, `go test ./...` verdi, `node --check`. Mock (`scripts/mockui.py` su 8611, non
+    modificato, cache del browser svuotata): Persone senza la card e senza richieste a `/people/leaderboard`, soci e
+    conteggi caricati, scheda del socio che si apre, ricerca che chiama `/people/members?q=…`; 375 px senza scorrimento
+    orizzontale; console senza errori.
 - **0.2.21 in produzione su Unraid** (tag annotato `v0.2.21` su `7694665`). Codice in `cbdbc6b`, rilascio in `7694665`;
   questa voce nel commit successivo.
   - **CI.** Run di `main` `47786625087` e run del tag `47786628137` verdi; Trivy 0 vulnerabilità su amd64 e arm64
