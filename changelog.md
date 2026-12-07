@@ -5,6 +5,19 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **0.2.24 in produzione su Unraid** (tag annotato `v0.2.24` su `7227c7b`). Codice in `4d63c01`, rilascio in `7227c7b`;
+  questa voce nel commit successivo. Pubblicata dopo il «Yes, publish both» di Simone.
+  - **CI.** Run del tag `47811543750` verde (test e immagine). Immagine `0.2.24` con revisione `7227c7b`.
+  - **Deploy.** Nessuna prenotazione in partenza prima del 12/12 (5 in attesa, prima apertura il 12/12 alle 05:01). Backup
+    `state.json.bak-0.2.23-202612071238` e `my-wellness-gateway.xml.bak-0.2.23-202612071238`; tolti quelli `-0.2.21-`
+    (restano gli ultimi due, più `bak-owners-202612071004` e `pre-0.2.15`, tenuti apposta). Tag `0.2.24` nel template,
+    `docker pull`, `update_container wellness-gateway`.
+  - **Verifica.** Container `healthy`; `/healthz` `{"status":"ok","version":"v0.2.24"}` in LAN e su
+    `booking.manieridimambro.it`; `no-new-privileges` e `CapDrop ALL` come prima; log di avvio regolare (APNs, Telegram,
+    riepilogo di sicurezza, motore avviato). `/api/v1/log/summary` senza token → 401 (la rotta c'è). Nel binario del
+    container `leaderboards.mywellness` compare 0 volte (gli altri indirizzi mywellness sì, quindi la ricerca funziona).
+  - **Immagini.** Tolta anche `0.2.23`, ora non più usata: sul NAS resta solo `0.2.24`, nessuna immagine senza tag.
+  - **Wiki** pubblicata (commit `797ea41` della wiki: Architecture, API-Reference, Web-UI, Changelog).
 - **Immagini vecchie tolte dal NAS** (Simone: «elimina eventuali immagini vecchie»): `docker rmi` di
   `ghcr.io/sidimam/wellness-gateway:0.2.22` e `:0.2.21` (circa 30 MB l'una; si riscaricano da GHCR se servisse tornare
   indietro). Resta `0.2.23`, quella del container in esecuzione; nessuna immagine senza tag (`dangling`). Dopo: container
