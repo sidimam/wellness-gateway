@@ -21,3 +21,5 @@ Settings → **Livello di sicurezza** (administrators; `GET /api/v1/security`) c
 | Container | non-root process; Alpine base against its end-of-life date; `NoNewPrivs` and bounding capabilities from `/proc/self/status` (only CHOWN, SETUID, SETGID are needed); cgroup memory limit |
 | iPhone app | devices not seen for 60 days; app build from the User-Agent (build 27 or later); APNs key permissions |
 
+**Summary for Homepage** (v0.2.20): `GET /api/sicurezza/riepilogo` with `Authorization: Bearer <POSTURE_TOKEN>` returns the same score with only the numbers (score, level, checks per state, version, time), so the home dashboard can show it without admin credentials. The token is read-only and opens only that path; it lives in `/boot/config/secrets/posture-wellness.env` (600) on Unraid, loaded with `--env-file`. Empty token → 404; wrong token → 401, counted in the per-address login lockout. Common contract of the home services: RepoCasa `docs/sicurezza/riepilogo-homepage.md`.
+

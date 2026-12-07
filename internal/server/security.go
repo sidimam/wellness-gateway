@@ -1,11 +1,14 @@
 package server
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/sidimam/wellness-gateway/internal/model"
@@ -107,4 +110,56 @@ func (s *Server) postureFacts(r *http.Request) posture.Facts {
 		f.Devices = append(f.Devices, posture.Device{Name: d.Name, User: users[d.UserID], App: d.SelfOnly, LastSeen: d.LastSeen, Build: d.AppBuild})
 	}
 	return f
+}
+
+// Riepilogo per Homepage (0.2.20, 7/12/2026): GET /api/sicurezza/riepilogo con «Authorization: Bearer <POSTURE_TOKEN>».
+// Contratto comune ai servizi di casa (RepoCasa docs/sicurezza/riepilogo-homepage.md): stesso calcolo di
+// /api/v1/security, ma solo i numeri, senza titoli, dettagli o rimedi. Il token apre solo questo endpoint.
+//   - POSTURE_TOKEN vuoto: l'endpoint non esiste (404);
+//   - token assente o sbagliato: 401, confronto a tempo costante, e conta come errore nel blocco per indirizzo del
+//     login (5 errori → 15 minuti di blocco, 429 come per il login).
+
+type securitySummary struct {
+	App      string `json:"app"`
+	Version  string `json:"versione"`
+	Score    int    `json:"punteggio"`
+	Level    string `json:"livello"`
+	OK       int    `json:"ok"`
+	Warn     int    `json:"attenzione"`
+	Problems int    `json:"problemi"`
+	At       string `json:"quando"`
+}
+
+func (s *Server) securitySummary(w http.ResponseWriter, r *http.Request) {
+	if s.PostureToken == "" {
+		http.NotFound(w, r)
+		return
+	}
+	ip := s.clientIP(r)
+	now := time.Now()
+	s.mu.Lock()
+	blocked := locked(s.failures, ip, now)
+	s.mu.Unlock()
+	if blocked {
+		w.Header().Set("Retry-After", "900")
+		writeErr(w, 429, "troppi tentativi: riprova tra 15 minuti")
+		return
+	}
+	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	// Impronte di lunghezza fissa: il confronto non rivela nemmeno la lunghezza del token.
+	a, b := sha256.Sum256([]byte(strings.TrimSpace(got))), sha256.Sum256([]byte(s.PostureToken))
+	if !ok || subtle.ConstantTimeCompare(a[:], b[:]) != 1 {
+		s.mu.Lock()
+		fail(s.failures, ip, ipFailLimit, now)
+		s.mu.Unlock()
+		w.Header().Set("WWW-Authenticate", `Bearer realm="wellness-gateway"`)
+		writeErr(w, 401, "non autenticato")
+		return
+	}
+	rep := posture.Evaluate(s.postureFacts(r), now)
+	writeJSON(w, 200, securitySummary{
+		App: "Wellness Gateway", Version: rep.Version, Score: rep.Score, Level: rep.Level,
+		OK: rep.Counts[posture.OK], Warn: rep.Counts[posture.Warn], Problems: rep.Counts[posture.Risk],
+		At: rep.At.UTC().Format(time.RFC3339),
+	})
 }

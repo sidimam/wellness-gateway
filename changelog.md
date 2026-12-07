@@ -4,6 +4,44 @@ Una voce per ogni modifica, la più recente in alto, raggruppate per giorno. Ser
 senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, perché, dove, come è stato provato).
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
+## 2026-12-07
+- **v0.2.20: riepilogo del livello di sicurezza per Homepage** (`GET /api/sicurezza/riepilogo`). Simone: «fai una
+  sezione che raccoglie le security posture di vari servizi (icloud control, unraid, wellness. ecc...) in basso per
+  rendermi conto della situazione». Homepage legge ogni app con un token dedicato in sola lettura, mai con le credenziali
+  di amministratore; il contratto comune è in RepoCasa `docs/sicurezza/riepilogo-homepage.md`.
+  - **Cosa fa.** Con `Authorization: Bearer <POSTURE_TOKEN>` risponde `200` JSON `no-store` con
+    `{app: "Wellness Gateway", versione, punteggio, livello, ok, attenzione, problemi, quando}`: stesso calcolo della
+    card «Livello di sicurezza» (`posture.Evaluate(s.postureFacts(r), now)`, gli stessi fatti veri e la richiesta
+    corrente), conteggi per stato (`rischio` → `problemi`), `quando` in UTC. Niente titoli, dettagli o rimedi.
+    `POSTURE_TOKEN` vuoto o assente → 404 (l'endpoint non esiste, nessun interruttore a parte). Token assente o
+    sbagliato → 401 con confronto a tempo costante sulle impronte SHA-256 (non rivela nemmeno la lunghezza) e l'errore
+    conta nel blocco per indirizzo del login: 5 errori → 429 per 15 minuti, come per il login. Il token apre solo questo
+    percorso (fuori da `/api/v1`, non è un token di dispositivo): `/api/v1/security` con lo stesso token resta 401.
+  - **Controlli sul resto.** Il gateway non ha guardie sull'Host né CSRF: `Host: 192.168.0.100:8585` passa. La CSP
+    riguarda solo le pagine; `securityHeaders` mette già `Cache-Control: no-store` su `/api/`. Il registro scrive solo
+    metodo, percorso, codice e durata, mai gli header.
+  - **Token.** Si legge dall'ambiente in `main.go` (con `TrimSpace`); in produzione arriva da
+    `--env-file=/boot/config/secrets/posture-wellness.env` negli Extra Parameters del template di Unraid. Il template
+    del repo (pubblico) **non** prende l'`--env-file`, che farebbe fallire l'avvio a chi non ha il file: ha invece la
+    variabile `POSTURE_TOKEN` (avanzata, mascherata, vuota) con la nota di non usare insieme variabile e file, perché la
+    variabile vuota passata da Unraid con `-e` vincerebbe sul file.
+  - **Nella stessa versione** esce anche il commit `753edbf` del 6/12 (classifica MOVEs con l'esito dell'ultima
+    lettura), che era solo in locale.
+  - **File.** `internal/server/security.go` (gestore `securitySummary`), `internal/server/server.go` (campo
+    `PostureToken`, rotta), `cmd/wellness-gateway/main.go`, nuovo `internal/server/riepilogo_test.go`,
+    `templates/wellness-gateway.xml` (v0.2.20 nelle Changes, variabile `POSTURE_TOKEN`), `README.md`,
+    `wiki/{API-Reference,Configuration,Security,Changelog}.md`.
+  - **Prove.** `gofmt`, `go vet`, `go test ./...` verdi. Nuovi `TestSecuritySummary` (404 senza token; 401 con token
+    sbagliato, senza header e senza «Bearer »; 200 con `Host: 192.168.0.100:8585`, `application/json`, `no-store`,
+    esattamente gli 8 campi del contratto, numeri uguali a `posture.Evaluate` sugli stessi fatti, somma dei conteggi =
+    numero dei controlli; il token su `/api/v1/security` → 401) e `TestSecuritySummaryLockout` (5 errori → 429 anche col
+    token giusto dallo stesso indirizzo, 200 da un altro). Immagine costruita in locale con Docker Desktop
+    (`VERSION=v0.2.20-local`) e avviata con le opzioni del template, un `--env-file` di prova nello scratchpad e
+    `/config` vuota: `healthy`, log «riepilogo di sicurezza attivo» senza il token; 200 col JSON, 401 con token
+    sbagliato e senza header, 401 col token su `/api/v1/security`. Dopo aver creato un amministratore di prova la card
+    (`/api/v1/security`) dava 97 «alto» con 16 ok, 1 attenzione, 0 rischi e il riepilogo gli stessi numeri; senza
+    `POSTURE_TOKEN` 404. Container, immagine, cartella e file di prova poi cancellati.
+
 ## 2026-12-06
 - **Classifica MOVEs: la pagina Persone dice com'è andata l'ultima lettura** (non ancora rilasciata). Simone: «la
   classifica moves settimanali/mensili non cambia».

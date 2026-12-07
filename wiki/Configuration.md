@@ -10,6 +10,7 @@
 | `TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,172.16.0.0/12` | Networks those headers are believed from (cloudflared on a Docker network). Never add the LAN: anyone there could fake their address and bypass the login lockout |
 | `APNS_KEY_PATH` / `APNS_KEY_ID` / `APNS_TEAM_ID` / `APNS_BUNDLE_ID` / `APNS_PRODUCTION` | team `X5SR67A8AL`, bundle `com.sdimambro.wellness-booking`, production `true` | Push |
 | `WG_SECRET_KEY` | random in `secret.key` | Encryption key: `hex:` + 64 hex characters (raw key, e.g. the content of `secret.key`) or a passphrase |
+| `POSTURE_TOKEN` | empty (off) | Read-only token for `GET /api/sicurezza/riepilogo`, the security level numbers for a dashboard (v0.2.20). Empty: the endpoint answers 404. On Unraid keep it in a 600 file loaded with `--env-file=/boot/config/secrets/posture-wellness.env` in *Extra Parameters*, not as a template variable (an empty template variable would override the file) |
 | `TELEGRAM_TOKEN` / `TELEGRAM_CHAT_ID` | empty (off) | Telegram bot (send only, no polling): booking ✅, free spot 🔔, waiting list, missed class ❌, second attempt, weekly limit, errors — always with the **user's name** — plus a daily summary |
 | `TELEGRAM_SUMMARY_HOUR` | `21` | Hour (Europe/Rome) of the daily summary: service status, bookings of the day, tomorrow's attempts with times, watched classes; `-1` = no summary. Admin button "Invia riepilogo su Telegram" in Impostazioni (`POST /api/v1/telegram/test`) |
 | `TZ` | `Europe/Rome` | Timezone |

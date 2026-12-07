@@ -20,8 +20,11 @@
   <DonateText/>
   <DonateLink/>
   <Beta>False</Beta>
-  <Date>2026-12-06</Date>
-  <Changes>### 2026-12-06 (v0.2.19)
+  <Date>2026-12-07</Date>
+  <Changes>### 2026-12-07 (v0.2.20)
+- Read-only security level summary for dashboards (Homepage): GET /api/sicurezza/riepilogo with POSTURE_TOKEN returns score, level and check counts only. People: the leaderboard card says what happened at the last read.
+
+### 2026-12-06 (v0.2.19)
 - Web UI with the look of the Wellness Booking app: coloured header that scrolls with the page, rounded cards on a grouped grey background, class cards with time chip and PRENOTA button, coloured state chips, club closures as date tiles, app colour (eight colours, Nero included) in Settings. The saved theme is now applied on load (the inline script was blocked by the CSP).
 
 ### 2026-12-06 (v0.2.18)
@@ -159,5 +162,6 @@
   <Config Name="Telegram chat id" Target="TELEGRAM_CHAT_ID" Default="" Mode="" Description="Chat (or group) that receives the notices." Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="Telegram summary hour" Target="TELEGRAM_SUMMARY_HOUR" Default="21" Mode="" Description="Hour (Europe/Rome) of the daily summary, -1 = none." Type="Variable" Display="advanced" Required="false" Mask="false">21</Config>
   <Config Name="Secret key (optional)" Target="WG_SECRET_KEY" Default="" Mode="" Description="Key for mywellness passwords: hex: followed by 64 hex characters (e.g. the content of /config/secret.key, then delete that file) or a passphrase. If empty a random key is generated in /config/secret.key." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+  <Config Name="Security summary token" Target="POSTURE_TOKEN" Default="" Mode="" Description="Read-only token for GET /api/sicurezza/riepilogo (security level numbers for a dashboard such as Homepage). Empty = endpoint off (404). Better: delete this variable and add --env-file=/path/posture.env (600, POSTURE_TOKEN=...) to Extra Parameters; do not use both, the empty variable would win." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
   <Config Name="Timezone" Target="TZ" Default="Europe/Rome" Mode="" Description="Timezone for logs." Type="Variable" Display="advanced" Required="false" Mask="false">Europe/Rome</Config>
 </Container>

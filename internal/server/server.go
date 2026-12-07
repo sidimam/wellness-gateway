@@ -46,6 +46,8 @@ type Server struct {
 	ConfigDir string
 	// APNSKeyPath: file .p8 della chiave APNs (permessi nell'indicatore di sicurezza).
 	APNSKeyPath string
+	// PostureToken: token in sola lettura di GET /api/sicurezza/riepilogo (0.2.20, Homepage). Vuoto = endpoint assente (404).
+	PostureToken string
 
 	mu        sync.Mutex
 	failures  map[string]*loginFail // per indirizzo
@@ -209,9 +211,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/settings", auth(s.putSettings))      // personali (tutti) o predefinite (?scope=default, admin)
 	mux.HandleFunc("DELETE /api/v1/settings", auth(s.resetSettings)) // torna alle predefinite
 	mux.HandleFunc("GET /api/v1/log", auth(s.getLog))
-	mux.HandleFunc("GET /api/v1/security", auth(s.security))     // livello di sicurezza (amministratori, anche dall'app)
-	mux.HandleFunc("GET /api/v1/closures", auth(s.listClosures)) // chiusure del centro (0.2.16)
-	mux.HandleFunc("POST /api/v1/closures", auth(s.addClosure))  // solo amministratori, anche dall'app
+	mux.HandleFunc("GET /api/v1/security", auth(s.security))          // livello di sicurezza (amministratori, anche dall'app)
+	mux.HandleFunc("GET /api/sicurezza/riepilogo", s.securitySummary) // solo i numeri, con POSTURE_TOKEN (Homepage, 0.2.20)
+	mux.HandleFunc("GET /api/v1/closures", auth(s.listClosures))      // chiusure del centro (0.2.16)
+	mux.HandleFunc("POST /api/v1/closures", auth(s.addClosure))       // solo amministratori, anche dall'app
 	mux.HandleFunc("DELETE /api/v1/closures/{id}", auth(s.deleteClosure))
 
 	mux.HandleFunc("GET /api/v1/users", admin(s.listUsers))

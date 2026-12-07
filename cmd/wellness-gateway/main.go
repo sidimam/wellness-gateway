@@ -125,6 +125,12 @@ func main() {
 	}
 	srv.ConfigDir, srv.APNSKeyPath = dataDir, cfg.KeyPath
 	srv.HTTPTimeouts = server.HTTPTimeouts{ReadHeader: 10 * time.Second, Read: 30 * time.Second, Write: 120 * time.Second, Idle: 120 * time.Second}
+	// Riepilogo del livello di sicurezza per Homepage (0.2.20): token in sola lettura, di solito da
+	// --env-file=/boot/config/secrets/posture-wellness.env. Vuoto = GET /api/sicurezza/riepilogo risponde 404.
+	srv.PostureToken = strings.TrimSpace(os.Getenv("POSTURE_TOKEN"))
+	if srv.PostureToken != "" {
+		log.Printf("riepilogo di sicurezza attivo: GET /api/sicurezza/riepilogo con POSTURE_TOKEN")
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

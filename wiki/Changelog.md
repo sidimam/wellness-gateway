@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.20 (2026-12-07)
+- **Security level summary for Homepage**: `GET /api/sicurezza/riepilogo` with `Authorization: Bearer <POSTURE_TOKEN>` returns only the numbers of the security level (`app, versione, punteggio, livello, ok, attenzione, problemi, quando`), computed exactly like Settings → Livello di sicurezza. Read-only token from the environment (`POSTURE_TOKEN`, on Unraid via `--env-file`); empty → 404, wrong → 401 counted in the per-address login lockout. See [API Reference](API-Reference) and [Security](Security).
+- **People**: the leaderboard card says what happened at the last hourly read (not read yet, read but empty, or the error) instead of an empty period selector; `GET /people/leaderboard` returns `lastRead`. mywellness's public leaderboard service still answers an empty list for Wellness Town.
+
 ## v0.2.19 (2026-12-06)
 Web UI only: it now looks like the Wellness Booking iOS app (build 28). No change to the API or the booking engine.
 - **Header**: a gradient in the app colour with the large page title scrolls with the page; a slim coloured bar stays at the top and shows the small title once the large one has scrolled away. Grouped grey background in light and dark mode, rounded cards (radius 16).

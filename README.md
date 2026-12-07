@@ -40,6 +40,8 @@ Add a public hostname to your tunnel → service `HTTP`, URL `http://<nas-lan-ip
 
 Settings in the web UI (administrators) show a **security level** from 0 to 100, like iCloud Control: weighted checks on the real state of the gateway (login lockout and trusted proxies tested on the running code, headers, member isolation, Telegram token redaction, encryption key, tokens at rest, file permissions), of the container (non-root, supported Alpine base, no-new-privileges, capabilities, memory limit) and of the connected iPhones (unused devices, app build). Each row opens its details and what to do. Recommended Unraid *Extra Parameters*: `--security-opt no-new-privileges:true --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID --memory=256m`.
 
+**Read-only summary for dashboards** (since v0.2.20): with `POSTURE_TOKEN` set, `GET /api/sicurezza/riepilogo` with `Authorization: Bearer <POSTURE_TOKEN>` returns only the numbers of the same computation — `{"app":"Wellness Gateway","versione":"0.2.20","punteggio":97,"livello":"alto","ok":16,"attenzione":1,"problemi":0,"quando":"2026-12-07T10:00:00Z"}`, `no-store`, no titles, details or remedies — so a dashboard such as Homepage can show the level without admin credentials. The token opens nothing else. Without `POSTURE_TOKEN` the path answers 404; a missing or wrong token answers 401 and counts in the per-address login lockout (5 → 15 minutes, then 429). On Unraid keep the token out of the template: put `POSTURE_TOKEN=…` in a 600 file and add `--env-file=/boot/config/secrets/posture-wellness.env` to *Extra Parameters*.
+
 ## Configuration (environment)
 
 | Variable | Default | Meaning |
@@ -52,6 +54,7 @@ Settings in the web UI (administrators) show a **security level** from 0 to 100,
 | `APNS_KEY_PATH`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID` | team `X5SR67A8AL`, bundle `com.sdimambro.wellness-booking` | Push configuration; push is disabled when the key is missing |
 | `APNS_PRODUCTION` | `true` | Production APNs host (TestFlight/App Store); `false` for Xcode debug builds |
 | `WG_SECRET_KEY` | | Encryption key for mywellness passwords and sessions: `hex:` + 64 hex characters is used as the raw 32-byte key (e.g. the content of `secret.key`, so you can move it out of `/config` without re-entering passwords); any other value is a passphrase (SHA-256). Empty: a random key is stored in `/config/secret.key` |
+| `POSTURE_TOKEN` | | Read-only token for `GET /api/sicurezza/riepilogo` (security level numbers for a dashboard). Empty: the endpoint does not exist (404) |
 | `TELEGRAM_PREFIX` | `WELLNESS:` | Text at the start of every Telegram message (empty = none) |
 | `TZ` | `Europe/Rome` | Timezone |
 
@@ -74,6 +77,7 @@ All endpoints are under `/api/v1`, JSON, `Authorization: Bearer <device token>`.
 | GET · POST · DELETE | `/closures` · `/closures/{id}` | Club closures (everyone reads, admins change; national holidays included) |
 | GET/POST/DELETE | `/users…` · GET/DELETE `/devices…` | Admin |
 | GET | `/healthz` | No auth |
+| GET | `/api/sicurezza/riepilogo` (outside `/api/v1`) | Security level numbers only, `Authorization: Bearer <POSTURE_TOKEN>`; 404 when `POSTURE_TOKEN` is empty |
 
 ## mywellness endpoints used
 
