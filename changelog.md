@@ -5,6 +5,21 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **Persone: la card della classifica torna, il dettaglio dell'ultima lettura sta dietro (i)** (non ancora rilasciata).
+  Simone ha precisato la richiesta della voce qui sotto: «mettilo dietro la (i) icona». Annulla la rimozione del commit
+  `5e48166` (file ripresi da `2b17971`, senza riscrivere la storia) e cambia solo la parte vuota della card.
+  - **Cosa.** Con la classifica vuota la card mostra una riga breve: «Classifica vuota.», «Ultima lettura non riuscita.»
+    o «Non ancora letta.». Il testo lungo di `lastRead` («Alle HH:MM mywellness ha risposto…», «Lettura delle … non
+    riuscita: …», «Non ancora letta: …») compare solo toccando l'icona (i) accanto al titolo, in un riquadro sotto il
+    titolo; un altro tocco lo richiude. L'icona è un `<button>` vero con `aria-expanded`/`aria-controls` (tocco su Safari
+    iPhone e iPad, tastiera, niente passaggio del mouse) e c'è solo quando la classifica è vuota. Con dati: podio, tabella e
+    selettore delle settimane come prima. Tolte di nuovo le traduzioni «Settimanale»/«Mensile», inutili dalla 0.2.21.
+  - **File.** `internal/server/static/{app.js,app.css,i18n.js}`.
+  - **Prove.** `gofmt`, `go vet`, `go test ./...` verdi, `node --check`. Mock (`scripts/mockui.py` su 8611, non
+    modificato, cache svuotata, risposte della classifica iniettate nel browser): per i tre casi riga breve, icona
+    visibile, riquadro chiuso; un clic lo apre col testo giusto (`aria-expanded=true`), un altro lo chiude; con una
+    classifica di prova icona e riquadro nascosti, podio, tabella e settimane visibili. A 375 px con emulazione touch il
+    tocco sull'icona apre il riquadro; niente scorrimento orizzontale, console senza errori.
 - **Persone: tolta la card «Classifica MOVEs settimanale»** (non ancora rilasciata). Simone, con lo screenshot della card
   che diceva «Alle 10:14 mywellness ha risposto con una classifica vuota per questo centro…»: «toglilo.»
   - **Cosa.** Dalla pagina Persone spariscono titolo, podio, tabella, selettore delle settimane e messaggio di `lastRead`;

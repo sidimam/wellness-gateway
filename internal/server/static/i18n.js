@@ -252,6 +252,7 @@
   T['Nascondi password'] = ['Hide password', 'Ocultar contraseña', 'Masquer le mot de passe', 'Passwort verbergen'];
   T['Aspetto e lingua'] = ['Appearance and language', 'Aspecto e idioma', 'Apparence et langue', 'Darstellung und Sprache'];
   T['Motore e regole di prenotazione'] = ['Engine and booking rules', 'Motor y reglas de reserva', 'Moteur et règles de réservation', 'Engine und Buchungsregeln'];
+  T['Classifica MOVEs settimanale'] = ['Weekly MOVEs leaderboard', 'Clasificación semanal de MOVEs', 'Classement MOVEs de la semaine', 'Wöchentliche MOVEs-Rangliste'];
   // livello di sicurezza (0.2.14)
   Object.assign(T, {
     'Livello di sicurezza': ['Security level', 'Nivel de seguridad', 'Niveau de sécurité', 'Sicherheitsniveau'],
@@ -329,6 +330,15 @@
     'tutto il giorno': ['all day', 'todo el día', 'toute la journée', 'ganztägig'],
     'lezione ferma': ['class paused', 'clase en pausa', 'cours en pause', 'Kurs pausiert'],
     'lezioni ferme': ['classes paused', 'clases en pausa', 'cours en pause', 'Kurse pausiert'],
+    'non ancora letta: la prima lettura parte poco dopo l\'avvio del gateway, poi ogni ora (serve un login mywellness riuscito).': ['not read yet: the first read starts shortly after the gateway starts, then every hour (a successful mywellness login is needed).', 'aún no leída: la primera lectura empieza poco después del arranque del gateway y luego cada hora (hace falta un inicio de sesión mywellness correcto).', 'pas encore lu : la première lecture démarre peu après le lancement du gateway, puis toutes les heures (il faut une connexion mywellness réussie).', 'noch nicht gelesen: der erste Abruf startet kurz nach dem Start des Gateways, danach stündlich (ein erfolgreicher mywellness-Login ist nötig).'],
+    'lettura delle': ['read at', 'lectura de las', 'lecture de', 'Abruf um'],
+    'Non ancora letta.': ['Not read yet.', 'Aún no leída.', 'Pas encore lu.', 'Noch nicht gelesen.'],
+    'Ultima lettura non riuscita.': ['Last read failed.', 'La última lectura falló.', 'La dernière lecture a échoué.', 'Letzter Abruf fehlgeschlagen.'],
+    'Classifica vuota.': ['Empty leaderboard.', 'Clasificación vacía.', 'Classement vide.', 'Leere Rangliste.'],
+    "Dettagli sull'ultima lettura": ['Details of the last read', 'Detalles de la última lectura', 'Détails de la dernière lecture', 'Details zum letzten Abruf'],
+    'non riuscita': ['failed', 'fallida', 'échouée', 'fehlgeschlagen'],
+    'alle': ['at', 'a las', 'à', 'um'],
+    'mywellness ha risposto con una classifica vuota per questo centro. Il servizio pubblico delle classifiche non pubblica i MOVEs di questo centro; quella dell\'app Technogym arriva da un servizio diverso, non ancora collegato al gateway. Il gateway riprova ogni ora.': ['mywellness returned an empty leaderboard for this club. The public leaderboard service does not publish this club\'s MOVEs; the one in the Technogym app comes from a different service, not yet connected to the gateway. The gateway tries again every hour.', 'mywellness devolvió una clasificación vacía para este centro. El servicio público de clasificaciones no publica los MOVEs de este centro; la de la app Technogym viene de otro servicio, aún no conectado al gateway. El gateway lo reintenta cada hora.', 'mywellness a renvoyé un classement vide pour ce club. Le service public des classements ne publie pas les MOVEs de ce club ; celui de l\'app Technogym vient d\'un autre service, pas encore relié au gateway. Le gateway réessaie toutes les heures.', 'mywellness hat für dieses Studio eine leere Rangliste geliefert. Der öffentliche Ranglisten-Dienst veröffentlicht die MOVEs dieses Studios nicht; die der Technogym-App kommt von einem anderen Dienst, der noch nicht mit dem Gateway verbunden ist. Das Gateway versucht es stündlich erneut.'],
   });
 
   function bindPrefs() {
