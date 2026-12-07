@@ -1556,18 +1556,9 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request, p principal)
 			}
 		}
 		st.Users = users
-		for i := range st.Profiles {
-			if st.Profiles[i].UserID == id {
-				st.Profiles[i].UserID = "" // il profilo mywellness resta, senza utente
-			}
-		}
-		devs := st.Devices[:0]
-		for _, d := range st.Devices {
-			if d.UserID != id {
-				devs = append(devs, d)
-			}
-		}
-		st.Devices = devs
+		// 0.2.23: il profilo mywellness resta, senza l'utente; l'utente sparisce anche dai proprietari dei profili, dai
+		// dispositivi e dalle impostazioni personali (prima restava in ownerUserIds e userSettings)
+		st.PruneUserRefs()
 		return nil
 	})
 	if err != nil {

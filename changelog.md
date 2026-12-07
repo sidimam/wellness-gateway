@@ -5,6 +5,23 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **deleteUser: l'utente eliminato non resta più nei profili e nelle impostazioni** (per la 0.2.23, non pubblicato).
+  Simone: «correggi deleteuser». Fino alla 0.2.22 eliminare un utente toglieva i suoi dispositivi e lo scollegava dal
+  profilo (`userId`), ma lo lasciava in `ownerUserIds` dei profili privati e in `userSettings`.
+  - **Cosa.** Nuovo `State.PruneUserRefs()` (`internal/model/users.go`): toglie gli id di utenti che non esistono più da
+    `userId` dei profili, `ownerUserIds`, dispositivi (accesso e push) e `userSettings`. Un profilo privato che
+    resterebbe senza proprietari passa all'utente del profilo o, se non c'è, agli amministratori: con la lista vuota
+    diventerebbe «di famiglia» e le sue notifiche andrebbero a tutti i dispositivi. I profili di famiglia restano tali.
+    `deleteUser` (`internal/server/server.go`) lo usa al posto dei suoi due cicli. `store.Open` lo lancia all'avvio e
+    scrive (con una riga nel registro, solo id) solo se cambia qualcosa. `Item.createdBy` e `Closure.createdBy` (nome
+    utente, solo storico) restano come sono.
+  - **Produzione.** Letto in sola lettura `state.json` sul NAS: 4 utenti, 4 profili con `userId` e `ownerUserIds` tutti
+    validi, dispositivi solo di utenti esistenti, `userSettings` vuoto. Alla 0.2.23 la pulizia all'avvio non cambierà
+    niente e i proprietari riassegnati stamattina (Simone, Sofia, Daniela, Maria) restano come sono.
+  - **Prove.** `TestDeleteUserCleansReferences` (`internal/server/users_test.go`: eliminare se stessi 400, utente
+    normale 403, dispositivo dell'eliminato 401 e degli altri 200, cinque casi di profilo, impostazioni personali) e
+    `TestStartupPrunesDeletedUsers` (`internal/store/prune_test.go`: stato con id orfani ripulito anche sul disco; stato
+    già pulito non riscritto, byte per byte). `go vet` e `go test ./...` verdi.
 - **0.2.22 in produzione su Unraid** (tag annotato `v0.2.22` su `3e30049`). Codice in `5e48166` e `148a042`, rilascio in
   `3e30049`; questa voce nel commit successivo. Il primo tentativo di push e tag, chiesto dalla sessione dell'app, è stato
   bloccato dal controllo dei permessi; pubblicato dopo il «Sì, pubblica» di Simone in questa sessione.

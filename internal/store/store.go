@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -100,6 +101,14 @@ func Open(dir string) (*Store, error) {
 	if s.state.Settings.NearHours <= 0 {
 		s.state.Settings.NearHours = 4
 		_ = s.flush()
+	}
+	// 0.2.23: fino alla 0.2.22 eliminare un utente lo lasciava nei proprietari dei profili e nelle impostazioni
+	// personali. All'avvio si tolgono gli id di utenti che non esistono più; si scrive e si annota solo se cambia qualcosa.
+	if changes := s.state.PruneUserRefs(); len(changes) > 0 {
+		log.Printf("stato: tolti i riferimenti a utenti che non esistono più: %s", strings.Join(changes, "; "))
+		if err := s.flush(); err != nil {
+			return nil, err
+		}
 	}
 	return s, nil
 }
