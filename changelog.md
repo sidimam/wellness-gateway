@@ -5,6 +5,25 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **Produzione: profili Simone e Sofia ai loro utenti, utente `admin` cancellato** (solo dati, nessuna nuova versione:
+  resta la 0.2.20). Simone: «Simone va a sdimambro e Sofia va a sofdimambro (utente normale)», dopo aver approvato la
+  cancellazione di `admin` e aver reso amministratore `sdimambro`.
+  - **Perché a mano.** Dalla web UI l'opzione «privato» assegna il profilo a chi è collegato, quindi Sofia non si poteva
+    dare a `sofdimambro` senza entrare come lei; e `deleteUser` non toglie l'utente dagli `ownerUserIds`.
+  - **Cosa.** Nessuna prenotazione in partenza prima del 12/12. Container fermato, poi
+    `state.json.bak-owners-202612071004` (600, nobody:users), poi con `jq`: profilo «Simone» `ownerUserIds` =
+    `sdimambro`, profilo «Sofia» = `sofdimambro`, tolti l'utente `admin` e le sue 7 sessioni «Web UI» (nessuna con push;
+    dispositivi 47 → 40). Prima di sostituire il file, controllo automatico: nessun riferimento rimasto all'id di `admin`,
+    4 utenti, unico amministratore `sdimambro`, proprietari giusti. Poi permessi 600 nobody:users e `docker start`.
+  - **Effetto.** Le push dei profili sono di nuovo per i loro utenti: «Simone» → iPhone e iPad di `sdimambro` (prima
+    andavano solo ai dispositivi di `admin`, nessuno con APNs); «Sofia» → dispositivi di `sofdimambro` (oggi nessuno con
+    push). Visibilità invariata: ognuno vede il suo profilo, `sdimambro` da admin li vede tutti.
+  - **Verifica.** `healthy`, `/healthz` `v0.2.20` in LAN e dal dominio pubblico, «APNs attivo … production=true»,
+    «Telegram attivo», «riepilogo di sicurezza attivo», `POSTURE_TOKEN` presente; `state.json` riletto dopo l'avvio con
+    utenti e proprietari giusti.
+  - **Pulizia.** Tolto `state.json.bak-0.2.18-202612061614` (ultimi due backup: `-0.2.19-…` e `-owners-…`; resta
+    `state.json.pre-0.2.15`).
+  - **Da fare alla prossima pubblicazione.** La copia dello stato nel kit ha ancora `admin` e i vecchi proprietari.
 - **Persone e Impostazioni: una sola classifica, sezioni richiudibili** (non ancora rilasciata). Simone: «togli il
   selettore classifica settimana/mese tanto non serve. sezioni di "impostazioni" collassabili. introduci un selettore
   nelle persone chiamato "Nuovi iscritti" […]. elimina l'utente admin, ho reso sdimambro admin dell'app.»
