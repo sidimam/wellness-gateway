@@ -5,6 +5,13 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **Prova: `leaderboard` nella scheda del socio resta `[]`, mai null.** La sessione dell'app: togliere la classifica solo
+  da quello che mostra la web UI, non dalle risposte JSON, perché le build 29 e 30 decodificano `GET
+  /people/members/{id}` con `leaderboard` obbligatorio. I commit `f5a4799` e `0ae5540` non toccano le API (solo file
+  statici, `model`, `store` e `deleteUser`); `/people/members` tiene `bestWeekPosition`/`bestMonthPosition` e
+  `/people/leaderboard` resta com'è. `people.Member` costruisce già `[]LeaderboardRow{}`: nuovo
+  `TestMemberLeaderboardNeverNull` (`internal/people/people_test.go`) lo fissa con la stessa mappa di `peopleMember`.
+  `go test ./...` verde.
 - **Web UI: la classifica MOVEs non si vede più da nessuna parte** (per la 0.2.23, non pubblicato). Simone, sulla card
   «Classifica MOVEs settimanale» con (i) e «Classifica vuota.»: «non lo voglio più vedere né in web né in app».
   - **Cosa.** In Persone tolti la card intera (titolo, (i), riquadro del dettaglio, podio, elenco, selettore del

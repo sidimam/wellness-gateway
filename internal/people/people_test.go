@@ -71,3 +71,33 @@ func TestClassParticipantsEmpty(t *testing.T) {
 		t.Fatalf("JSON: %s", b)
 	}
 }
+
+// Le build 29 e 30 dell'app decodificano la scheda del socio con `leaderboard` obbligatorio: anche senza classifica
+// (in produzione la tabella è vuota) deve uscire `[]`, mai null né assente, anche ora che la web UI non la mostra.
+func TestMemberLeaderboardNeverNull(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	meta := ClassMeta{ClassID: "c1", PartitionDate: 20261201, FacilityID: "f1", Name: "Pilates", Start: time.Now()}
+	if err := d.RecordParticipants(ctx, meta, []mywellness.Participant{{UserID: "a", NickName: "socio-a"}}); err != nil {
+		t.Fatal(err)
+	}
+	ms, err := d.Members(ctx, []string{"f1"}, "", 50)
+	if err != nil || len(ms) != 1 {
+		t.Fatalf("soci: %d %v", len(ms), err)
+	}
+	m, att, lb, err := d.Member(ctx, ms[0].ID, []string{"f1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// stessa mappa di peopleMember in internal/server
+	b, _ := json.Marshal(map[string]any{"member": m, "attendance": att, "leaderboard": lb})
+	var out map[string]json.RawMessage
+	_ = json.Unmarshal(b, &out)
+	if string(out["leaderboard"]) != "[]" {
+		t.Fatalf("leaderboard nella scheda del socio: %s", out["leaderboard"])
+	}
+}
