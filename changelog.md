@@ -5,6 +5,10 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **Immagini vecchie tolte dal NAS** (Simone: «elimina eventuali immagini vecchie»): `docker rmi` di
+  `ghcr.io/sidimam/wellness-gateway:0.2.22` e `:0.2.21` (circa 30 MB l'una; si riscaricano da GHCR se servisse tornare
+  indietro). Resta `0.2.23`, quella del container in esecuzione; nessuna immagine senza tag (`dangling`). Dopo: container
+  `healthy`, `/healthz` `{"status":"ok","version":"v0.2.23"}`.
 - **Rilascio v0.2.24** (codice nel commit `4d63c01`, voce qui sotto; questa voce nel commit del rilascio, con il tag annotato
   `v0.2.24`). Documenti: README (People: la classifica non si legge più), wiki Architecture (raccoglitore senza classifica),
   API-Reference (`/log/summary`, `lastRead` sempre `null`), Web-UI (campanella, (i) di Persone), Changelog; `<Changes>` del
