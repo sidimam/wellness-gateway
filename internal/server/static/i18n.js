@@ -251,6 +251,8 @@
   T['Mostra password'] = ['Show password', 'Mostrar contraseña', 'Afficher le mot de passe', 'Passwort anzeigen'];
   T['Nascondi password'] = ['Hide password', 'Ocultar contraseña', 'Masquer le mot de passe', 'Passwort verbergen'];
   T['Aspetto e lingua'] = ['Appearance and language', 'Aspecto e idioma', 'Apparence et langue', 'Darstellung und Sprache'];
+  T['Motore e regole di prenotazione'] = ['Engine and booking rules', 'Motor y reglas de reserva', 'Moteur et règles de réservation', 'Engine und Buchungsregeln'];
+  T['Classifica MOVEs settimanale'] = ['Weekly MOVEs leaderboard', 'Clasificación semanal de MOVEs', 'Classement MOVEs de la semaine', 'Wöchentliche MOVEs-Rangliste'];
   // livello di sicurezza (0.2.14)
   Object.assign(T, {
     'Livello di sicurezza': ['Security level', 'Nivel de seguridad', 'Niveau de sécurité', 'Sicherheitsniveau'],
@@ -328,8 +330,6 @@
     'tutto il giorno': ['all day', 'todo el día', 'toute la journée', 'ganztägig'],
     'lezione ferma': ['class paused', 'clase en pausa', 'cours en pause', 'Kurs pausiert'],
     'lezioni ferme': ['classes paused', 'clases en pausa', 'cours en pause', 'Kurse pausiert'],
-    'Classifica settimanale': ['Weekly leaderboard', 'Clasificación semanal', 'Classement hebdomadaire', 'Wochenrangliste'],
-    'Classifica mensile': ['Monthly leaderboard', 'Clasificación mensual', 'Classement mensuel', 'Monatsrangliste'],
     'non ancora letta: la prima lettura parte poco dopo l\'avvio del gateway, poi ogni ora (serve un login mywellness riuscito).': ['not read yet: the first read starts shortly after the gateway starts, then every hour (a successful mywellness login is needed).', 'aún no leída: la primera lectura empieza poco después del arranque del gateway y luego cada hora (hace falta un inicio de sesión mywellness correcto).', 'pas encore lu : la première lecture démarre peu après le lancement du gateway, puis toutes les heures (il faut une connexion mywellness réussie).', 'noch nicht gelesen: der erste Abruf startet kurz nach dem Start des Gateways, danach stündlich (ein erfolgreicher mywellness-Login ist nötig).'],
     'lettura delle': ['read at', 'lectura de las', 'lecture de', 'Abruf um'],
     'non riuscita': ['failed', 'fallida', 'échouée', 'fehlgeschlagen'],

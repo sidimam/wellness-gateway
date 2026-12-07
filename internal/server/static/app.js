@@ -332,23 +332,26 @@ async function drawMember(id) {
 }
 // Classifica vuota: dice cosa è successo davvero all'ultima lettura oraria. Per Wellness Town il servizio pubblico delle
 // classifiche mywellness risponde vuoto dalla 0.2.1; la «Classifica settimanale» dell'app Technogym arriva da un altro servizio.
-function lbEmpty(trend, lr) {
-  const which = i18n.t(trend === 'month' ? 'Classifica mensile' : 'Classifica settimanale');
+function lbEmpty(lr) {
   const at = lr && lr.at ? new Date(lr.at).toLocaleTimeString(i18n.lang, { hour: '2-digit', minute: '2-digit' }) : '';
   let msg;
   if (!lr) msg = i18n.t('non ancora letta: la prima lettura parte poco dopo l\'avvio del gateway, poi ogni ora (serve un login mywellness riuscito).');
   else if (lr.error) msg = `${i18n.t('lettura delle')} ${at} ${i18n.t('non riuscita')}: ${esc(lr.error)}`;
   else msg = `${i18n.t('alle')} ${at} ${i18n.t('mywellness ha risposto con una classifica vuota per questo centro. Il servizio pubblico delle classifiche non pubblica i MOVEs di questo centro; quella dell\'app Technogym arriva da un servizio diverso, non ancora collegato al gateway. Il gateway riprova ogni ora.')}`;
-  return `<p class="mut" style="max-width:640px;text-align:center"><b>${which}</b>: ${msg}</p>`;
+  // il titolo della card dice già «settimanale»: il messaggio parte da solo, con la maiuscola in ogni lingua
+  return `<p class="mut" style="max-width:640px;text-align:center">${msg.charAt(0).toUpperCase() + msg.slice(1)}</p>`;
 }
 async function peopleView() {
   if (!profiles.length) return dashboard();
   const myView = viewId;
   const facs = [...new Map(profiles.map(p => [p.facilityId, p.facilityName])).entries()];
-  let fac = (profiles.find(p => p.id === currentProfile) || profiles[0]).facilityId, trend = 'week', period = '';
+  // una sola classifica, quella settimanale (come la «Classifica settimanale» dell'app Technogym): Simone ha chiesto di
+  // togliere la scelta settimana/mese. Il gateway salva ancora anche la mensile (API ?trend=month).
+  let fac = (profiles.find(p => p.id === currentProfile) || profiles[0]).facilityId, period = '';
+  const trend = 'week';
   main.innerHTML = `<div class="card"><div class="row">${facs.length > 1 ? `<select id="pf" style="width:auto">${facs.map(([id, n]) => `<option value="${id}" ${id === fac ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<span class="mut">${esc(facs[0][1])}</span>`}<span id="pstats" class="mut"></span></div>
     <p class="mut">Il gateway legge gli iscritti delle lezioni che segui o hai prenotato (ogni poche ore, e poco prima dell'inizio) e la classifica MOVEs del centro (ogni ora). Sono gli stessi dati pubblici che mostra l'app Technogym: nickname, foto, nome e cognome del profilo pubblico; chi ha il profilo privato resta anonimo (e se lo rende privato il nome viene cancellato). Tutto resta nel database del gateway (people.db).</p></div>
-    <div class="card"><div class="row"><h2 style="margin:0">Classifica MOVEs</h2><select id="ptrend" style="width:auto"><option value="week">Settimanale</option><option value="month">Mensile</option></select><select id="pperiod" style="width:auto"></select></div><div id="podium" class="row" style="justify-content:center;gap:24px;margin:14px 0"></div><div id="lb"></div></div>
+    <div class="card"><div class="row"><h2 style="margin:0">Classifica MOVEs settimanale</h2><select id="pperiod" style="width:auto" aria-label="Settimana"></select></div><div id="podium" class="row" style="justify-content:center;gap:24px;margin:14px 0"></div><div id="lb"></div></div>
     <section class="sec"><div class="sec-h"><h2>Compagni di corso</h2><input id="pq" placeholder="Cerca nome o nickname" style="flex:1 1 200px;max-width:300px"></div><div id="members" class="cards"></div></section>`;
   const loadLB = async () => {
     try {
@@ -359,7 +362,7 @@ async function peopleView() {
       $('#pperiod').innerHTML = r.periods.map(p => `<option value="${esc(p)}" ${p === r.period ? 'selected' : ''}>${esc(p)}</option>`).join('');
       $('#pperiod').hidden = !r.periods.length;
       const top = r.entries.slice(0, 3), rest = r.entries.slice(3);
-      $('#podium').innerHTML = top.length ? top.map(e => `<div style="text-align:center;cursor:${e.memberId ? 'pointer' : 'default'}" ${e.memberId ? `data-member="${esc(e.memberId)}"` : ''}><div class="mut">${e.position}</div>${avatar({ thumbUrl: e.pictureUrl }, e.nickName, e.position === 1 ? 88 : 72)}<div><b>${esc(e.nickName)}</b></div><div style="font-size:22px;font-weight:700">${e.moves}</div></div>`).join('') : lbEmpty(trend, r.lastRead);
+      $('#podium').innerHTML = top.length ? top.map(e => `<div style="text-align:center;cursor:${e.memberId ? 'pointer' : 'default'}" ${e.memberId ? `data-member="${esc(e.memberId)}"` : ''}><div class="mut">${e.position}</div>${avatar({ thumbUrl: e.pictureUrl }, e.nickName, e.position === 1 ? 88 : 72)}<div><b>${esc(e.nickName)}</b></div><div style="font-size:22px;font-weight:700">${e.moves}</div></div>`).join('') : lbEmpty(r.lastRead);
       $('#lb').innerHTML = rest.length ? `<table>${rest.map(e => `<tr ${e.memberId ? `data-member="${esc(e.memberId)}" style="cursor:pointer"` : ''}><td style="width:40px">${e.position}</td><td class="row" style="gap:8px">${avatar({ thumbUrl: e.pictureUrl }, e.nickName, 28)}${esc(e.nickName)}</td><td style="text-align:right"><b>${e.moves}</b> MOVEs</td></tr>`).join('')}</table>` : '';
       bindMemberCards(main);
     } catch (e) { if (stillHere(myView)) $('#lb').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
@@ -374,7 +377,6 @@ async function peopleView() {
     } catch (e) { if (stillHere(myView)) $('#members').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
   };
   if ($('#pf')) $('#pf').onchange = () => { fac = $('#pf').value; period = ''; loadLB(); loadMembers(); };
-  $('#ptrend').onchange = () => { trend = $('#ptrend').value; period = ''; loadLB(); };
   $('#pperiod').onchange = () => { period = $('#pperiod').value; loadLB(); };
   let t; $('#pq').oninput = () => { clearTimeout(t); t = setTimeout(loadMembers, 250); };
   loadLB(); loadMembers();
@@ -534,6 +536,20 @@ async function profilesView() {
 /* ---------- impostazioni ---------- */
 // colore dell'app come nell'app iPhone (cerchi; il Nero ha l'anello verde acqua): vale per questo browser
 const colorPicker = () => `<div class="swatches" id="color">${wgColor.list.map(c => `<button type="button" class="sw${c.key === 'nero' ? ' ring' : ''}" style="--c:${c.hdr};--t:${c.tint}" data-color="${c.key}" title="${c.label}" aria-pressed="${wgColor.get() === c.key}">${ICON.check}<span class="sr-only">${c.label}</span></button>`).join('')}</div>`;
+/* ---------- sezioni richiudibili delle Impostazioni: <details> nativo (Safari Mac, iPhone, iPad). Lo stato aperto/chiuso si
+   ricorda in questo browser quando localStorage c'è; senza (navigazione privata, dati bloccati) ogni sezione parte chiusa. ---------- */
+const FOLD_KEY = 'wg.folds';
+function foldState() { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch { return {}; } }
+function fold(id, title, body, opts = {}) {
+  const open = foldState()[id] === true;
+  return `<details class="card fold" data-fold="${id}"${open ? ' open' : ''}><summary><span class="fold-h"><h2>${title}</h2>${opts.extra || ''}<span class="chev">${svg('<path d="m9 6 6 6-6 6"/>')}</span></span></summary>
+    <div class="fold-b"${opts.bodyId ? ` id="${opts.bodyId}"` : ''}>${body}</div></details>`;
+}
+function bindFolds(root) {
+  root.querySelectorAll('details.fold').forEach(d => d.addEventListener('toggle', () => {
+    try { const s = foldState(); s[d.dataset.fold] = d.open; localStorage.setItem(FOLD_KEY, JSON.stringify(s)); } catch { /* senza localStorage la sezione resta com'è finché resti sulla pagina */ }
+  }));
+}
 function bindColorPicker() {
   const bs = main.querySelectorAll('#color [data-color]');
   bs.forEach(b => b.onclick = () => { wgColor.set(b.dataset.color); bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
@@ -543,20 +559,19 @@ async function settings(scope) {
   const q = scope === 'default' ? '?scope=default' : '';
   const s = await api('/settings' + q); const st = await api('/status');
   const ro = false; // ogni utente modifica le PROPRIE impostazioni; l'amministratore anche le predefinite (scope=default)
-  main.innerHTML = `<div class="card">
-    <h2>Aspetto e lingua</h2><div class="grid">
+  main.innerHTML = `${fold('look', 'Aspetto e lingua', `<div class="grid">
       <div><label>Tema</label><select id="theme"><option value="system">Sistema</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select></div>
       <div><label>Lingua</label><select id="lang"><option value="it">Italiano</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select></div>
       <div><label>Colore app</label>${colorPicker()}</div>
-    </div><p class="mut">Valgono per questo browser.</p></div>
-    ${me.user.isAdmin ? '<div class="card" id="seccard"><h2>Livello di sicurezza</h2><p class="mut">Calcolo in corso…</p></div>' : ''}
-    <section class="sec" id="closecard"><h2>Chiusure del centro</h2><p class="mut">Caricamento…</p></section>
-    <div class="card"><h2>Motore</h2>
+    </div><p class="mut" style="margin-bottom:0">Valgono per questo browser.</p>`)}
+    ${me.user.isAdmin ? fold('security', '🛡️ <span>Livello di sicurezza</span>','<p class="mut">Calcolo in corso…</p>', { bodyId: 'seccard', extra: '<span class="badge" id="secbadge" hidden></span>' }) : ''}
+    ${fold('closures', 'Chiusure del centro', '<p class="mut">Caricamento…</p>', { bodyId: 'closecard' })}
+    ${fold('engine', 'Motore e regole di prenotazione', `
     <p class="mut">${me.user.isAdmin ? `<label>Stai modificando</label><select id="scope"><option value="mine" ${scope === 'mine' ? 'selected' : ''}>Le mie impostazioni</option><option value="default" ${scope === 'default' ? 'selected' : ''}>Le impostazioni predefinite (per chi non ha le sue)</option></select>` : ''}
     ${me?.user?.isAdmin ? `<span class="row" style="gap:8px"><button type="button" class="small" id="tgtest">📨 ${i18n.t('Invia riepilogo su Telegram')}</button><span id="tgmsg" class="mut"></span></span><br>` : ''}
     ${scope === 'mine' ? (s.custom ? 'Queste sono le tue impostazioni personali: valgono per le tue lezioni. <button type="button" class="small" id="reset">Torna alle predefinite</button>' : 'Stai usando le impostazioni predefinite: salvando diventano le tue impostazioni personali.') : 'Valgono per tutti gli utenti che non hanno impostazioni personali.'}</p>
     <label><input type="checkbox" id="fs" ${s.followServerOpenTime ? 'checked' : ''} ${ro ? 'disabled' : ''} style="width:auto"> Segui l'orario di apertura comunicato dal centro</label>
-    <h2 style="margin-top:14px">Regole di prenotazione (quanti giorni prima apre ogni tipo di lezione)</h2>
+    <h3 style="margin-top:14px">Regole di prenotazione (quanti giorni prima apre ogni tipo di lezione)</h3>
     <p class="mut">Puoi avere tutte le regole che vuoi: in ogni riga scrivi il testo da cercare nel nome della lezione (es. <b>Reformer</b> → 3 giorni prima alle 05:01, massimo 3 prenotazioni attive); la prima regola che corrisponde decide, la riga <b>*</b> vale per tutte le altre. L'<b>ora</b> viene sempre dalla regola; con "Segui l'orario del centro" attivo il <b>giorno</b> di apertura è quello comunicato da mywellness, altrimenti "giorni prima". "Max prenotazioni" è una <b>quota separata</b> per quel tipo di lezione (es. Reformer 3): quelle lezioni non contano nel limite del profilo (0 = nessuna quota propria, contano nel limite del profilo). "Max a settimana" limita le prenotazioni di quel tipo nella stessa settimana (lunedì–domenica), comprese quelle fatte dall'app Technogym. "Valida dal" fa partire una regola da un giorno di apertura (es. Reformer alle 07:01 dal 1° novembre): per lo stesso nome vale la regola con la data più recente già raggiunta.</p>
     <div id="rules"></div>${ro ? '' : '<p><button class="primary" id="addr">+ Aggiungi regola</button></p>'}
     <div class="grid" style="margin-top:14px">
@@ -568,11 +583,11 @@ async function settings(scope) {
       <div><label>Giorni di calendario</label><input id="days" type="number" value="${s.daysAhead}" ${ro ? 'disabled' : ''}></div>
     </div>
     <label><input type="checkbox" id="prio" ${s.priorityNotifications ? 'checked' : ''} ${ro ? 'disabled' : ''} style="width:auto"> Notifiche prioritarie (Time Sensitive)</label>
-    <div id="m"></div>${ro ? '<p class="mut">Solo l\'amministratore può modificare le impostazioni.</p>' : '<p><button class="primary" id="save">Salva</button></p>'}</div>
-    <div class="card"><h2>Stato</h2><table><tr><th>Versione</th><td>${esc(st.version)}</td></tr><tr><th>Avviato</th><td>${fmtD(st.startedAt)}</td></tr><tr><th>Push APNs</th><td>${st.push ? 'attivo' : 'non configurato'}</td></tr><tr><th>Lezioni seguite</th><td>${st.activeItems} in corso su ${st.items}</td></tr><tr><th>Indirizzo pubblico</th><td>${esc(st.publicUrl || '—')}</td></tr></table>
-    <p><button class="small" id="tn">Invia notifica di prova ai miei dispositivi</button> <span id="tnm" class="mut"></span></p></div>`;
-  i18n.bindPrefs(); bindColorPicker();
-  if ($('#seccard')) securityCard($('#seccard'));
+    <div id="m"></div>${ro ? '<p class="mut">Solo l\'amministratore può modificare le impostazioni.</p>' : '<p style="margin-bottom:0"><button class="primary" id="save">Salva</button></p>'}`)}
+    ${fold('status', 'Stato', `<table><tr><th>Versione</th><td>${esc(st.version)}</td></tr><tr><th>Avviato</th><td>${fmtD(st.startedAt)}</td></tr><tr><th>Push APNs</th><td>${st.push ? 'attivo' : 'non configurato'}</td></tr><tr><th>Lezioni seguite</th><td>${st.activeItems} in corso su ${st.items}</td></tr><tr><th>Indirizzo pubblico</th><td>${esc(st.publicUrl || '—')}</td></tr></table>
+    <p style="margin-bottom:0"><button class="small" id="tn">Invia notifica di prova ai miei dispositivi</button> <span id="tnm" class="mut"></span></p>`, { extra: `<span class="mut fold-x">${esc(st.version)}</span>` })}`;
+  i18n.bindPrefs(); bindColorPicker(); bindFolds(main);
+  if ($('#seccard')) securityCard($('#seccard'), $('#secbadge'));
   closuresCard($('#closecard'));
   let rules = s.openRules.slice();
   if (!ro && rules.length === 1) rules.unshift({ pattern: '', daysBefore: 3, hour: 5, minute: 0 });   // riga d'esempio da completare
@@ -608,15 +623,15 @@ const SEC_ICON = {
   ok: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   warn: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
 };
-async function securityCard(el) {
+// el = corpo della sezione richiudibile; badge = chip nel titolo, così il livello si vede anche a sezione chiusa
+async function securityCard(el, badge) {
   let r;
-  try { r = await api('/security'); } catch (e) { el.innerHTML = `<h2>${i18n.t('Livello di sicurezza')}</h2><div class="msg err">${esc(e.message)}</div>`; return; }
+  try { r = await api('/security'); } catch (e) { el.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; if (badge) badge.hidden = true; return; }
   const LV = { alto: 'Alto', medio: 'Medio', basso: 'Basso' };
   const COL = { alto: 'ok', medio: 'warn', basso: 'err' };
   const k = r.conteggi || {};
-  el.innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">🛡️ ${i18n.t('Livello di sicurezza')}</h2>
-      <span class="badge lv-${r.livello}">${i18n.t(LV[r.livello])} · ${r.punteggio}/100</span></div>
-    <details style="margin-top:6px"><summary class="mut" style="cursor:pointer">ⓘ ${i18n.t('Gateway, container e app iPhone')}</summary>
+  if (badge) { badge.className = `badge lv-${r.livello}`; badge.textContent = `${i18n.t(LV[r.livello])} · ${r.punteggio}/100`; badge.hidden = false; }
+  el.innerHTML = `<details style="margin-top:0"><summary class="mut" style="cursor:pointer">ⓘ ${i18n.t('Gateway, container e app iPhone')}</summary>
       <p class="mut">${i18n.t("Un punteggio da 0 a 100 calcolato ogni volta da controlli sullo stato vero: utenti e accessi, prove sul codice del gateway, intestazioni delle risposte, permessi dei file con password e token, container (utente, base, privilegi, memoria), dispositivi collegati. Ogni controllo pesa da 1 a 3: a posto vale tutto, «attenzione» metà, «rischio» niente. Livello alto da 90, medio da 65; un rischio grave porta sempre a basso. Tocca una riga per il dettaglio e cosa fare.")}</p></details>
     <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.punteggio}" aria-label="${i18n.t('Livello di sicurezza')}"><div style="width:${r.punteggio}%;background:var(--${COL[r.livello]})"></div></div>
     <span class="mut" style="font-size:13px">${k.ok || 0} ${i18n.t('a posto')} · ${k.attenzione || 0} ${i18n.t('da migliorare')} · ${k.rischio || 0} ${i18n.t('a rischio')}</span>
@@ -625,7 +640,7 @@ async function securityCard(el) {
         <span style="flex:1">${esc(i18n.t(c.titolo))}<span class="sr-only"> — ${esc(i18n.t(c.stato))}</span></span>${c.inArrivo ? `<span class="badge">${i18n.t('in arrivo')}</span>` : ''}<span class="mut">ⓘ</span></summary>
         <div class="d">${esc(i18n.t(c.dettaglio))}${c.rimedio ? `<br><b>${i18n.t('Cosa fare:')}</b> ${esc(i18n.t(c.rimedio))}` : ''}</div></details>`).join('')}`).join('')}
     <p class="mut" style="font-size:12px;margin-top:10px">${i18n.t('Calcolato')} ${fmtD(r.quando)} · ${i18n.t('versione')} ${esc(r.versione)} <button class="small" id="secrf">${i18n.t('Ricalcola')}</button></p>`;
-  $('#secrf').onclick = () => securityCard(el);
+  $('#secrf').onclick = () => securityCard(el, badge);
 }
 
 /* ---------- chiusure del centro (0.2.16): niente tentativi di prenotazione in quei giorni ---------- */
@@ -634,7 +649,7 @@ const fmtDayL = d => new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { wee
 async function closuresCard(el) {
   if (!el) return;
   let r;
-  try { r = await api('/closures'); } catch (e) { el.innerHTML = `<h2>${i18n.t('Chiusure del centro')}</h2><div class="msg err">${esc(e.message)}</div>`; return; }
+  try { r = await api('/closures'); } catch (e) { el.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; return; }
   const edit = r.canEdit;
   const when = c => `${fmtDayL(c.from)}${c.to && c.to !== c.from ? ' → ' + fmtDayL(c.to) : ''}${c.startTime || c.endTime ? ` · ${esc(c.startTime || '00:00')}–${esc(c.endTime || '24:00')}` : ''}`;
   // una chiusura come negli avvisi del centro dell'app: riquadro data (mese in alto, giorno grande; rosso per le festività),
@@ -648,8 +663,7 @@ async function closuresCard(el) {
   const horizon = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
   const near = r.closures.filter(c => c.source !== 'holiday' || c.from <= horizon || c.affected), later = r.closures.filter(c => !near.includes(c));
   const today = new Date(); const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  el.innerHTML = `<h2>${i18n.t('Chiusure del centro')}</h2>
-    <p class="mut">${i18n.t('Nei giorni di chiusura il gateway non prova a prenotare: le lezioni seguite restano ferme come «Centro chiuso» e ripartono da sole se la chiusura viene tolta. Le festività nazionali italiane sono chiuse in automatico; se il centro quel giorno apre, segnala aperta.')}</p>
+  el.innerHTML = `<p class="mut" style="margin-top:0">${i18n.t('Nei giorni di chiusura il gateway non prova a prenotare: le lezioni seguite restano ferme come «Centro chiuso» e ripartono da sole se la chiusura viene tolta. Le festività nazionali italiane sono chiuse in automatico; se il centro quel giorno apre, segnala aperta.')}</p>
     ${r.closures.length ? `<div class="cards">${near.map(row).join('')}</div>
       ${later.length ? `<details class="more"><summary>${i18n.t('Altre festività nazionali')} (${later.length})</summary><div class="cards">${later.map(row).join('')}</div></details>` : ''}` : `<div class="cards"><p class="mut">${i18n.t('Nessuna chiusura in programma.')}</p></div>`}
     ${r.openHolidays && r.openHolidays.length ? `<p class="mut note" style="margin-top:12px">${i18n.t('Festività in cui il centro è aperto:')} ${r.openHolidays.map(h => `${fmtDayL(h.date)} (${esc(h.name)})${edit ? ` <button class="small" data-creo="${esc(h.date)}">${i18n.t('Richiudi')}</button>` : ''}`).join(' · ')}</p>` : ''}

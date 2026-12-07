@@ -44,6 +44,7 @@ type Engine struct {
 	peopleAt     map[string]time.Time       // per lezione: ultima lettura dei partecipanti
 	limitBlocked map[string]bool            // per item: bloccato da un limite (settimanale), niente ritmo accelerato
 	lbRead       map[string]LeaderboardRead // per centro|trend: esito dell'ultima lettura della classifica MOVEs
+	pubKeysOnce  sync.Once                  // una volta per avvio: nomi dei campi del profilo pubblico nel registro
 	lastFull     time.Time
 	wake         chan struct{}
 	NextWake     time.Time
@@ -1803,6 +1804,15 @@ func (e *Engine) FillNames(ctx context.Context, profileID string, ids []string) 
 			defer func() { <-sem }()
 			pn, err := e.MW.PublicProfile(ctx, sess, id)
 			if err == nil {
+				if !pn.Private {
+					// Solo i NOMI dei campi, mai i valori: servono a sapere se mywellness dà anche una data d'iscrizione
+					// al centro (richiesta «Nuovi iscritti» del 7/12/2026) senza leggere né salvare altri dati dei soci.
+					e.pubKeysOnce.Do(func() {
+						keys := append([]string(nil), pn.Keys...)
+						sort.Strings(keys)
+						e.logf("info", profileID, "profilo pubblico mywellness: campi %s (solo i nomi, nessun valore)", strings.Join(keys, ", "))
+					})
+				}
 				if !pn.Private && pn.FirstName == "" && pn.LastName == "" {
 					mu.Lock()
 					if !logged {

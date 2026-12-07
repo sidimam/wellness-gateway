@@ -5,6 +5,40 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **Persone e Impostazioni: una sola classifica, sezioni richiudibili** (non ancora rilasciata). Simone: «togli il
+  selettore classifica settimana/mese tanto non serve. sezioni di "impostazioni" collassabili. introduci un selettore
+  nelle persone chiamato "Nuovi iscritti" […]. elimina l'utente admin, ho reso sdimambro admin dell'app.»
+  - **Classifica.** Niente più scelta settimana/mese: resta la settimanale («Classifica MOVEs settimanale», come la
+    «Classifica settimanale» dell'app Technogym). Il selettore delle settimane salvate resta e compare solo se ce ne
+    sono. Il messaggio della classifica vuota perde il prefisso «Classifica settimanale:», che ripeteva il titolo. Il
+    gateway continua a salvare anche la mensile (API `?trend=month` invariata, la usa chi la chiede).
+  - **Impostazioni richiudibili.** Aspetto e lingua, Livello di sicurezza (solo admin), Chiusure del centro, «Motore e
+    regole di prenotazione», Stato: ognuna è un `<details>` nativo (Safari Mac, iPhone, iPad), con la freccia che ruota e
+    il flex in uno span dentro `<summary>` (Safari non sempre lo applica a summary). A sezione chiusa si vedono il livello
+    di sicurezza (chip «Medio · 88/100») e la versione. Partono chiuse; lo stato si ricorda in `localStorage`
+    (`wg.folds`) con lettura e scrittura dentro try/catch: senza localStorage partono chiuse e si aprono lo stesso.
+    `securityCard` e `closuresCard` scrivono nel corpo della sezione (il titolo sta nel sommario).
+  - **«Nuovi iscritti»: non fatto.** I dati che mywellness dà sui soci non hanno una data d'iscrizione al centro: nei
+    1228 soci di `people.db` i campi della lista partecipanti sono solo `addedFromExercise`, `extData` (vuoto),
+    `hasParticipated`, `noShow`, `userId` (verificato oggi sul NAS, solo i nomi dei campi). `joinedOn` è l'ora in cui il
+    socio si è iscritto alla *lezione*; `memberSince` c'è solo per i profili del gateway (login). Del profilo pubblico il
+    gateway legge solo nome e cognome e non salva altro, quindi non si sa se abbia una data. Per saperlo senza leggere
+    altri dati, il motore ora scrive una volta per avvio nel registro i **nomi** dei campi del profilo pubblico
+    («profilo pubblico mywellness: campi …», mai i valori). Nessuna stima da altre fonti (prima comparsa nel gateway o
+    in classifica) senza l'OK di Simone.
+  - **Utente admin: non cancellato.** `sdimambro` è amministratore (verificato in `state.json` sul NAS), ma `admin` è
+    l'unico proprietario (`ownerUserIds`) dei profili «Simone» e «Sofia» e ha 7 sessioni «Web UI» senza push (ultima
+    9/10). Niente impostazioni personali, lezioni seguite o chiusure sue. `deleteUser` non toglie l'id dagli
+    `ownerUserIds`, e `notify` manda le push solo ai dispositivi dei proprietari: oggi le notifiche di quei due profili
+    vanno ai dispositivi di `admin`, che non ne ha con APNs, e non all'iPhone e all'iPad di `sdimambro`. Decide Simone
+    a chi passano i due profili prima della cancellazione.
+  - **File.** `internal/server/static/{app.js,app.css,i18n.js}`, `internal/engine/engine.go` (`pubKeysOnce`).
+  - **Prove.** `gofmt`, `go vet`, `go test ./...` verdi; `node --check` su app.js e i18n.js. Mock (`scripts/mockui.py`
+    su 8611, file non modificato): Impostazioni con tutte le sezioni chiuse, aperte, stato ricordato dopo il
+    ricaricamento, e con `localStorage` che lancia errori (sezioni chiuse, apertura funzionante, nessun errore); Chiusure e
+    Motore dentro le sezioni; Persone senza selettore settimana/mese con i tre messaggi (non letta, errore, vuota) e con
+    una classifica di prova (podio, tabella, settimane); inglese («Weekly MOVEs leaderboard», «Engine and booking rules»);
+    375 px senza scorrimento orizzontale; console senza errori.
 - **0.2.20 in produzione su Unraid** (tag annotato `v0.2.20` su `2b69cfb`). Codice, template e documenti in `2b69cfb`;
   questa voce nel commit successivo.
   - **CI.** Run di `main` `47772528210` e run del tag `47773044264` verdi; Trivy 0 vulnerabilità su amd64 e arm64

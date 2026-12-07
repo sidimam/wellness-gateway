@@ -230,6 +230,24 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 details.more{margin:12px 4px 0}
 details.more>summary{cursor:pointer;color:var(--mut);font-size:14px;margin-bottom:10px}
 
+/* sezioni richiudibili delle Impostazioni: il flex sta in uno span dentro <summary> (Safari non sempre lo applica a summary) */
+details.fold{padding:0}
+details.fold>summary{list-style:none;cursor:pointer;padding:14px 16px;border-radius:var(--r);-webkit-tap-highlight-color:transparent}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::marker{content:''}
+.fold-h{display:flex;align-items:center;gap:10px;min-height:28px}
+.fold-h h2{margin:0;flex:1;min-width:0}
+.fold-x{font-size:13px}
+.fold-h .chev{flex:none;width:20px;height:20px;color:var(--mut);transition:transform .2s}
+.fold-h .chev svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+details.fold[open] .chev{transform:rotate(90deg)}
+.fold-b{padding:0 16px 16px}
+@media (min-width:768px){details.fold>summary{padding:16px 20px}.fold-b{padding:0 20px 20px}}
+.fold .card{background:var(--card2);box-shadow:none}
+.fold .clo{background:var(--card2);box-shadow:none}
+.fold .dtile{background:var(--card)}
+.fold .cards>p.mut{background:var(--card2)}
+
 /* ---------- colore dell'app ---------- */
 .swatches{display:flex;flex-wrap:wrap;gap:8px;padding:4px 3px}
 .sw{position:relative;width:30px;height:30px;border-radius:50%;border:0;padding:0;cursor:pointer;background:var(--c);display:inline-flex;align-items:center;justify-content:center;color:#fff}
