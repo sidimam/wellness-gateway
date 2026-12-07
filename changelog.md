@@ -5,6 +5,26 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-07
+- **0.2.21 in produzione su Unraid** (tag annotato `v0.2.21` su `7694665`). Codice in `cbdbc6b`, rilascio in `7694665`;
+  questa voce nel commit successivo.
+  - **CI.** Run di `main` `47786625087` e run del tag `47786628137` verdi; Trivy 0 vulnerabilità su amd64 e arm64
+    (Alpine 3.24.4, binario Go). `0.2.21` = `latest` = `sha256:d72c35e9…`, revisione `7694665`.
+  - **Deploy.** Nessuna prenotazione in partenza prima del 12/12. Prima `state.json.bak-0.2.20-202612071010` (0600) e
+    `my-wellness-gateway.xml.bak-0.2.20-202612071010`, poi nel template di produzione il tag `0.2.21` (il `diff` col backup
+    cambia solo `<Repository>`) e `update_container`. Il primo lancio, dentro `set -euo pipefail` con `| tail`, è uscito
+    con 1 senza output e senza toccare il container (rimasto 0.2.20, sano); lanciato da solo ha aggiornato.
+  - **Verifica.** `healthy`, `/healthz` `v0.2.21` in LAN e dal dominio pubblico, «APNs attivo … production=true»,
+    «Telegram attivo», «riepilogo di sicurezza attivo», login mywellness riusciti per Simone e Sofia;
+    `no-new-privileges`, `CapDrop ALL` + CHOWN/SETUID/SETGID, 256 MiB, `POSTURE_TOKEN` presente (valore mai stampato).
+    `GET /api/sicurezza/riepilogo` col token del file: `200`, `versione` `v0.2.21`, punteggio 92 «alto» (16 ok, 3
+    attenzione, 0 problemi). Il dominio pubblico serve `app.js?v=v0.2.21` con le sezioni richiudibili e la classifica
+    settimanale.
+  - **Pulizia.** Sul NAS tolti `state.json.bak-0.2.19-202612070835` e `my-wellness-gateway.xml.bak-0.2.18-202612061614`
+    (ultimi due per file); restano stato `bak-0.2.20-…`, `bak-owners-…`, `pre-0.2.15` e template `bak-0.2.20-…`,
+    `bak-20261207-posture`.
+  - **Fuori dal repo.** Wiki (`a063565`: Changelog v0.2.21, Web UI con la voce Persone e le sezioni richiudibili); kit
+    (template di produzione `0.2.21`, stato dopo l'aggiornamento senza `admin`, template del repo, manuale rigenerato;
+    voce in `WellnessBooking/changelog.md`); `WellnessGateway/README.md`; memoria, `RIPRESA.md` e copie; mirror sul NAS.
 - **v0.2.21: classifica solo settimanale, Impostazioni richiudibili, nomi dei campi del profilo pubblico nel
   registro.** Simone: «Sì, pubblica». Codice nel commit `cbdbc6b` (voce più sotto); in questo commit il rilascio:
   `templates/wellness-gateway.xml` (v0.2.21 nelle Changes), `wiki/Changelog.md` (v0.2.21), `wiki/Web-UI.md` (nuova voce
