@@ -15,6 +15,9 @@ type User struct {
 	Salt         string    `json:"-"`
 	IsAdmin      bool      `json:"isAdmin"`
 	CreatedAt    time.Time `json:"createdAt"`
+	// OIDCSub: identificativo dell'utente in Pocket ID (claim «sub»), collegato dall'utente stesso da una sessione
+	// aperta (0.2.25). Mai per nome o email. Fuori dalle risposte JSON come la password: lo salva lo store.
+	OIDCSub string `json:"-"`
 }
 
 // Device è un dispositivo autenticato (token Bearer + token APNs).
@@ -219,6 +222,9 @@ type Item struct {
 	CreatedBy     string      `json:"createdBy"`
 	CreatedAt     time.Time   `json:"createdAt"`
 	ClosureID     string      `json:"closureId,omitempty"` // chiusura del centro che ferma questa lezione (stato closed)
+	// PausedUntil: sala chiusa (0.2.25) — tutte le lezioni della sala quel giorno «non disponibili»: niente tentativi
+	// fino a quest'ora (il giorno dopo, all'apertura delle prenotazioni).
+	PausedUntil *time.Time `json:"pausedUntil,omitempty"`
 }
 
 // RuleKey identifica la ricorrenza settimanale (nome|giorno|ora).

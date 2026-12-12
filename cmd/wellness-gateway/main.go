@@ -18,6 +18,7 @@ import (
 
 	"github.com/sidimam/wellness-gateway/internal/apns"
 	"github.com/sidimam/wellness-gateway/internal/engine"
+	"github.com/sidimam/wellness-gateway/internal/oidc"
 	"github.com/sidimam/wellness-gateway/internal/people"
 	"github.com/sidimam/wellness-gateway/internal/server"
 	"github.com/sidimam/wellness-gateway/internal/store"
@@ -130,6 +131,15 @@ func main() {
 	srv.PostureToken = strings.TrimSpace(os.Getenv("POSTURE_TOKEN"))
 	if srv.PostureToken != "" {
 		log.Printf("riepilogo di sicurezza attivo: GET /api/sicurezza/riepilogo con POSTURE_TOKEN")
+	}
+	// Pocket ID (0.2.25): OIDC_ISSUER, OIDC_CLIENT_ID e OIDC_CLIENT_SECRET (il segreto da
+	// --env-file=/boot/config/secrets/wellness-gateway-oidc.env). Con Pocket ID attivo da internet si entra solo
+	// con Pocket ID; in casa e in VPN restano utente e password.
+	srv.OIDC = oidc.New(os.Getenv("OIDC_ISSUER"), strings.TrimSpace(os.Getenv("OIDC_CLIENT_ID")), strings.TrimSpace(os.Getenv("OIDC_CLIENT_SECRET")))
+	if srv.OIDC != nil {
+		log.Printf("Pocket ID attivo (%s): da internet accesso solo con Pocket ID, in casa anche utente e password", srv.OIDC.Issuer)
+	} else if os.Getenv("OIDC_ISSUER") != "" {
+		log.Printf("OIDC_ISSUER impostato ma mancano OIDC_CLIENT_ID o OIDC_CLIENT_SECRET: Pocket ID spento")
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

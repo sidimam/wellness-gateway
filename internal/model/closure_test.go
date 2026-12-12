@@ -1,6 +1,7 @@
 package model
 
 import (
+	"fmt"
 	"testing"
 	"time"
 )
@@ -78,17 +79,24 @@ func TestHolidayClosures(t *testing.T) {
 		tt, _ := time.ParseInLocation("2006-01-02 15:04", d+" 17:30", rome)
 		return tt
 	}
-	if c, ok := st.ClosureAt("wt", at("2026-12-08")); !ok || c.ID != "holiday-2026-12-08" || c.Note != "Immacolata Concezione" {
+	// ClosureAt guarda le festività da ieri in poi rispetto all'ora vera: prendo il prossimo 8 dicembre, così il
+	// test non smette di passare quando la data è superata (successo il 12/12/2026)
+	y := time.Now().In(rome).Year()
+	if time.Now().In(rome).After(time.Date(y, 12, 7, 0, 0, 0, 0, rome)) {
+		y++
+	}
+	immacolata := fmt.Sprintf("%d-12-08", y)
+	if c, ok := st.ClosureAt("wt", at(immacolata)); !ok || c.ID != "holiday-"+immacolata || c.Note != "Immacolata Concezione" {
 		t.Fatalf("8/12: %+v %v", c, ok)
 	}
-	if _, ok := st.ClosureAt("wt", at("2026-12-09")); ok {
+	if _, ok := st.ClosureAt("wt", at(fmt.Sprintf("%d-12-09", y))); ok {
 		t.Fatal("9/12 non è festa")
 	}
 	if _, ok := st.ClosureAt("wt", at("2027-06-29")); ok {
 		t.Fatal("29/6 non è festa nazionale")
 	}
-	st.HolidayOpen = []string{"2026-12-08"}
-	if _, ok := st.ClosureAt("wt", at("2026-12-08")); ok {
+	st.HolidayOpen = []string{immacolata}
+	if _, ok := st.ClosureAt("wt", at(immacolata)); ok {
 		t.Fatal("festività segnata aperta")
 	}
 	if n := len(st.EffectiveClosures(now, rome)); n < 10 {

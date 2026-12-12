@@ -20,6 +20,7 @@ import (
 	"github.com/sidimam/wellness-gateway/internal/engine"
 	"github.com/sidimam/wellness-gateway/internal/model"
 	"github.com/sidimam/wellness-gateway/internal/mywellness"
+	"github.com/sidimam/wellness-gateway/internal/oidc"
 	"github.com/sidimam/wellness-gateway/internal/people"
 	"github.com/sidimam/wellness-gateway/internal/store"
 )
@@ -48,11 +49,17 @@ type Server struct {
 	APNSKeyPath string
 	// PostureToken: token in sola lettura di GET /api/sicurezza/riepilogo (0.2.20, Homepage). Vuoto = endpoint assente (404).
 	PostureToken string
+	// OIDC: Pocket ID (0.2.25). nil = non configurato: utente e password valgono ovunque come prima.
+	OIDC *oidc.Provider
 
 	mu        sync.Mutex
 	failures  map[string]*loginFail // per indirizzo
 	userFails map[string]*loginFail // per nome utente (0.2.14)
 	proxy     proxySeen
+
+	oidcFlows   map[string]oidcFlow  // per state: giri di Pocket ID in corso
+	oidcCodes   map[string]oidcGrant // codici monouso dopo il ritorno da Pocket ID
+	oidcTickets map[string]oidcGrant // biglietti di collegamento da una sessione aperta
 }
 
 // HTTPTimeouts riassume i timeout di http.Server.
@@ -113,7 +120,8 @@ func ParseCIDRs(list string) ([]*net.IPNet, error) {
 func New(st *store.Store, eng *engine.Engine, trustProxy, pushOn bool, publicURL string) *Server {
 	tp, _ := ParseCIDRs(DefaultTrustedProxies)
 	return &Server{Store: st, Engine: eng, TrustProxy: trustProxy, PushOn: pushOn, PublicURL: publicURL, TrustedProxies: tp,
-		failures: map[string]*loginFail{}, userFails: map[string]*loginFail{}}
+		failures: map[string]*loginFail{}, userFails: map[string]*loginFail{},
+		oidcFlows: map[string]oidcFlow{}, oidcCodes: map[string]oidcGrant{}, oidcTickets: map[string]oidcGrant{}}
 }
 
 type ctxKey int
@@ -153,6 +161,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/setup", s.setupStatus)
 	mux.HandleFunc("POST /api/v1/setup", s.setup)
 	mux.HandleFunc("POST /api/v1/auth/login", s.login)
+	mux.HandleFunc("GET /auth/oidc/start", s.oidcStart) // Pocket ID (0.2.25)
+	mux.HandleFunc("GET /auth/oidc/callback", s.oidcCallback)
+	mux.HandleFunc("POST /api/v1/auth/oidc/exchange", s.oidcExchange)
 
 	auth := func(h func(http.ResponseWriter, *http.Request, principal)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -182,6 +193,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/logout", auth(s.logout))
 	mux.HandleFunc("GET /api/v1/me", auth(s.me))
 	mux.HandleFunc("POST /api/v1/me/password", auth(s.changePassword))
+	mux.HandleFunc("POST /api/v1/me/oidc/link", auth(s.oidcLinkStart))
+	mux.HandleFunc("DELETE /api/v1/me/oidc", auth(s.oidcUnlink))
 	mux.HandleFunc("POST /api/v1/devices/apns", auth(s.registerAPNS))
 	mux.HandleFunc("POST /api/v1/devices/test-notification", auth(s.testNotification))
 	mux.HandleFunc("GET /api/v1/status", auth(s.status))
@@ -193,6 +206,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/profiles/{id}/relogin", auth(s.reloginProfile))
 	mux.HandleFunc("GET /api/v1/profiles/{id}/classes", auth(s.classes))
 	mux.HandleFunc("GET /api/v1/profiles/{id}/classes/{classId}/{date}/participants", auth(s.classParticipants))
+	mux.HandleFunc("GET /api/v1/profiles/{id}/staff", auth(s.staff)) // trainer con foto per il filtro (0.2.25)
 	mux.HandleFunc("GET /api/v1/people/members", auth(s.peopleMembers))
 	mux.HandleFunc("GET /api/v1/people/members/{id}", auth(s.peopleMember))
 	mux.HandleFunc("GET /api/v1/people/leaderboard", auth(s.peopleLeaderboard))
@@ -223,6 +237,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/users/{id}", admin(s.updateUser))
 	mux.HandleFunc("DELETE /api/v1/users/{id}", admin(s.deleteUser))
 	mux.HandleFunc("POST /api/v1/users/{id}/password", admin(s.setUserPassword))
+	mux.HandleFunc("DELETE /api/v1/users/{id}/oidc", admin(s.oidcUnlinkUser))
 	mux.HandleFunc("GET /api/v1/devices", admin(s.listDevices))
 	mux.HandleFunc("DELETE /api/v1/devices/{id}", admin(s.deleteDevice))
 
@@ -427,7 +442,7 @@ func (s *Server) authenticate(r *http.Request) (principal, bool) {
 }
 
 func publicUser(u model.User) map[string]any {
-	return map[string]any{"id": u.ID, "username": u.Username, "displayName": u.DisplayName, "isAdmin": u.IsAdmin}
+	return map[string]any{"id": u.ID, "username": u.Username, "displayName": u.DisplayName, "isAdmin": u.IsAdmin, "oidcLinked": u.OIDCSub != ""}
 }
 
 // ---- setup & auth
@@ -435,7 +450,9 @@ func publicUser(u model.User) map[string]any {
 func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 	n := 0
 	s.Store.Read(func(st *model.State) { n = len(st.Users) })
-	writeJSON(w, 200, map[string]any{"needsSetup": n == 0, "version": Version, "push": s.PushOn, "publicUrl": s.PublicURL, "telegram": s.Engine.Telegram != nil})
+	// oidc / passwordLogin: cosa mostrare nella pagina di accesso (da internet solo Pocket ID, in casa la password)
+	writeJSON(w, 200, map[string]any{"needsSetup": n == 0, "version": Version, "push": s.PushOn, "publicUrl": s.PublicURL, "telegram": s.Engine.Telegram != nil,
+		"oidc": s.OIDC != nil, "passwordLogin": s.passwordAllowed(r), "fromInternet": s.fromInternet(r)})
 }
 
 func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
@@ -512,6 +529,10 @@ func (s *Server) revokeDevices(userID, keep string) int {
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	if !s.passwordAllowed(r) {
+		writeErr(w, 403, "da internet si entra con Pocket ID: utente e password valgono solo in casa o con la VPN")
+		return
+	}
 	ip := s.clientIP(r)
 	var in struct {
 		Username, Password, DeviceName string
@@ -585,7 +606,8 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, p principal) {
 			}
 		}
 	})
-	writeJSON(w, 200, map[string]any{"user": publicUser(p.user), "device": p.device, "version": Version, "push": s.PushOn, "myProfileId": mine, "selfOnly": p.device.SelfOnly})
+	writeJSON(w, 200, map[string]any{"user": publicUser(p.user), "device": p.device, "version": Version, "push": s.PushOn, "myProfileId": mine, "selfOnly": p.device.SelfOnly,
+		"oidc": s.OIDC != nil, "oidcLinked": p.user.OIDCSub != ""})
 }
 
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, p principal) {
@@ -1125,6 +1147,21 @@ func (s *Server) classes(w http.ResponseWriter, r *http.Request, p principal) {
 		out = append(out, c)
 	}
 	writeJSON(w, 200, out)
+}
+
+// staff: i trainer con profilo pubblico del centro del profilo (id, nome, foto), per il filtro «Trainer» dell'app.
+func (s *Server) staff(w http.ResponseWriter, r *http.Request, p principal) {
+	id := r.PathValue("id")
+	if _, ok := s.visibleProfile(p, id); !ok {
+		writeErr(w, 404, "profilo non trovato")
+		return
+	}
+	list, err := s.Engine.Staff(r.Context(), id)
+	if err != nil {
+		writeErr(w, 502, err.Error())
+		return
+	}
+	writeJSON(w, 200, list)
 }
 
 // bookings: tutte le lezioni future a cui il profilo è iscritto (fatte dal gateway o da mywellness).

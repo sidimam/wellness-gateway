@@ -4,6 +4,48 @@ Una voce per ogni modifica, la più recente in alto, raggruppate per giorno. Ser
 senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, perché, dove, come è stato provato).
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
+## 2026-12-12
+- **Sala chiusa, trainer con foto, accesso con Pocket ID** (codice per la 0.2.25, commit solo locale finché non si pubblica).
+  - **Sala chiusa.** Simone: «sembra che la sala fuoco sia chiusa infatti tutte le lezioni di quella sala non sono
+    disponibili. quando è così incrocia i dati anche delle altre lezioni della stessa sala e se tutte nella stessa sala
+    sono non disponibili smetti di provare e riprova il giorno successivo». In produzione dalle 07:00 del 12/12 il
+    gateway aveva fatto 8.283 tentativi «Failed» sulla Ginnastica Posturale di sabato 19 (Sala Fuoco, 25/25 posti liberi:
+    anche Total Body nella stessa sala era «non disponibile»). Nuovo `internal/engine/room.go`: durante l'osservazione,
+    con la lettura autenticata del giorno (ogni 60 s), se la lezione è «non disponibile» per l'utente (o la prenotazione
+    è fallita pur con posti liberi e prenotazioni aperte) e lo sono anche tutte le altre lezioni non ancora iniziate della
+    stessa sala nello stesso giorno (almeno una; nessuna prenotabile né piena), la lezione si mette in pausa fino al giorno
+    dopo all'ora di apertura del centro (o della regola, o alle 07:00), mai oltre 5 minuti prima dell'inizio, con un
+    messaggio nel registro. `Item.PausedUntil` nello stato; «Riprova» toglie la pausa. Prove `room_test.go` (il caso del
+    12/12, altra lezione prenotabile/piena/passata, lezione sola nella sala, tentativo fallito, prima dell'apertura,
+    iscritto, calcolo del giorno dopo).
+  - **Trainer.** `mywellness.SearchStaff` (core `/v2/enduser/staff/SearchStaff`, solo con la sessione: da anonimo 401),
+    `staffId` negli eventi del calendario, cache per centro di 12 ore nel motore e `GET /api/v1/profiles/{id}/staff`
+    (id, nome, cognome, foto in https). Servono al filtro «Trainer» con le foto dell'app, come nell'app ufficiale. Sono
+    dati del centro (trainer con profilo pubblico), non dei soci. Prova `TestSearchStaff`.
+  - **Pocket ID.** Simone: «implementa anche per gli utenti l'autenticazione con pocket id» e «in lan accesso utente e
+    password e booking.manieridimambro.it con pocket id». Nuovo pacchetto `internal/oidc` con la sola libreria standard
+    (discovery, PKCE S256, scambio col segreto in `client_secret_post`, verifica dell'ID token RS256/ES256/EdDSA con le
+    JWKS, iss/aud/azp/exp/iat/nonce). `internal/server/oidc.go`: `/auth/oidc/start` (client web/app con la sua sfida PKCE,
+    oppure biglietto di collegamento), `/auth/oidc/callback` (state legato a un cookie del browser che ha iniziato),
+    codice monouso di 60 s verso `/?oidc_code=` o `wellnessbooking://oidc?code=`, `POST /api/v1/auth/oidc/exchange` col
+    verificatore, `POST /api/v1/me/oidc/link`, `DELETE /api/v1/me/oidc`, `DELETE /api/v1/users/{id}/oidc`. Ogni utente
+    collega il proprio account da una sessione aperta, per `sub` (salvato nello stato come la password, mai nelle risposte).
+    Da internet (host pubblico o `CF-Connecting-IP`, o indirizzo non privato) `POST /auth/login` risponde 403: in casa e in
+    VPN la password vale come prima. Senza `OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` non cambia niente.
+    `/setup` dice `oidc`, `passwordLogin`, `fromInternet`; `/me` e gli utenti dicono `oidcLinked`. Web UI: pagina di accesso
+    con il solo «Accedi con Pocket ID» da internet, sezione Impostazioni › Pocket ID (collega/scollega), badge negli utenti,
+    traduzioni in 4 lingue. Prove: `internal/oidc` (giro completo, segreto e PKCE sbagliati, token manomessi, alg none,
+    chiave estranea), `internal/server/oidc_test.go` (password solo in casa e in VPN, collegamento, accesso web e app,
+    codice e biglietto monouso, verificatore sbagliato, stesso account su due utenti, scollegamento, cookie mancante,
+    collegamento dopo il riavvio). Nel browser integrato con `cmd/oidc-dev` (nuovo: web UI con un Pocket ID finto, dati
+    sintetici, motore fermo): vista da internet solo Pocket ID, errore «non collegato», accesso in casa con password,
+    collegamento da Impostazioni, accesso da internet con Pocket ID riuscito, nessun errore in console.
+  - **Mock** `scripts/mockui.py`: una settimana di lezioni sintetiche in 7 sale con trainer inventati e `staffId`, elenco
+    dei trainer (foto finte o nessuna), Pocket ID simulato (`MOCK_PASSWORD=0` = accesso da internet).
+  - **Test delle festività** che falliva dal 9/12: `ClosureAt` guarda le festività da ieri in poi rispetto all'ora vera, e
+    il test usava l'8/12/2026; ora prende il prossimo 8 dicembre.
+  - `go test ./...` e `go vet ./...` verdi.
+
 ## 2026-12-07
 - **0.2.24 in produzione su Unraid** (tag annotato `v0.2.24` su `7227c7b`). Codice in `4d63c01`, rilascio in `7227c7b`;
   questa voce nel commit successivo. Pubblicata dopo il «Yes, publish both» di Simone.

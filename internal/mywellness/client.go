@@ -319,6 +319,7 @@ type ClassEvent struct {
 	PartitionDate        int          `json:"partitionDate"`
 	Room                 string       `json:"room"`
 	AssignedTo           string       `json:"assignedTo"`
+	StaffID              string       `json:"staffId,omitempty"` // trainer (id dell'elenco SearchStaff), per il filtro con le foto
 	MaxParticipants      int          `json:"maxParticipants"`
 	NumberOfParticipants int          `json:"numberOfParticipants"`
 	AvailablePlaces      int          `json:"availablePlaces"`

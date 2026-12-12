@@ -41,6 +41,34 @@ def holiday_list():   # festività nazionali dei prossimi 12 mesi (date fisse: b
 CLASSES.append({"id": "c3", "partitionDate": 20261102, "name": "Group Reformer", "start": iso(26), "end": iso(27), "startDate": local(26), "endDate": local(27), "numberOfParticipants": 0, "maxParticipants": 7, "availablePlaces": 7, "room": "Studio Reformer", "assignedTo": "ISTRUTTORE",
                 "closure": {"id": "cl1", "note": "Club chiuso per manutenzione"},
                 "tracked": {"id": "p1|c3|20261102", "profileId": "p1", "classId": "c3", "partitionDate": 20261102, "name": "Group Reformer", "start": iso(26), "end": iso(27), "state": "closed", "closureId": "cl1", "recurring": True, "attempts": 0, "lastMessage": "Centro chiuso: Club chiuso per manutenzione"}})
+# Trainer di prova (nomi inventati, foto finte o nessuna foto) e una settimana di lezioni in più sale, per i filtri
+# dell'app (0.2.25): «Orario di inizio», «Trainer» con le foto e «Stanza» come nell'app ufficiale.
+def face(color): return "data:image/svg+xml;utf8," + f"<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><rect width='200' height='200' fill='%23{color}'/><circle cx='100' cy='80' r='45' fill='%23fff'/><rect x='35' y='135' width='130' height='80' rx='60' fill='%23fff'/></svg>"
+STAFF = [{"id": "s1", "firstName": "Anna", "lastName": "Prova", "pictureUrl": face("2a9d8f")},
+         {"id": "s2", "firstName": "Bruno", "lastName": "Esempio", "pictureUrl": face("e76f51")},
+         {"id": "s3", "firstName": "Carla", "lastName": "Demo", "pictureUrl": face("264653")},
+         {"id": "s4", "firstName": "Dario", "lastName": "Test", "pictureUrl": ""},
+         {"id": "s5", "firstName": "Elena", "lastName": "Finta", "pictureUrl": face("f4a261")},
+         {"id": "s6", "firstName": "Trainer", "lastName": "", "pictureUrl": ""}]
+_midnight = now.replace(hour=0)
+def at(day, hh, mm): return _midnight + dt.timedelta(days=day, hours=hh, minutes=mm)
+_SLOTS = [(7, 30, "Total Body", "Sala Fuoco", "s1"), (9, 0, "PILATES", "Sala Aria", "s3"), (10, 30, "Ginnastica Posturale", "Sala Fuoco", "s2"),
+          (13, 15, "Acquagym", "Acqua alta", "s5"), (18, 0, "Group Cycle", "Sala Terra 2 Cycling", "s4"), (19, 30, "Group Reformer", "Studio Reformer", "s6"), (20, 45, "Hydrobike", "Acqua bassa", "s5")]
+for d in range(0, 8):
+    for i, (hh, mm, name, room, sid) in enumerate(_SLOTS):
+        if (d + i) % 5 == 4: continue   # qualche buco, come nel calendario vero
+        a = at(d, hh, mm); b = a + dt.timedelta(minutes=50)
+        if b <= now: continue
+        cap = 7 if "Reformer" in name else 20
+        taken = (d * 7 + i * 3) % (cap + 1)
+        st = next(x for x in STAFF if x["id"] == sid)
+        CLASSES.append({"id": f"g{d}{i}", "partitionDate": int(a.strftime("%Y%m%d")), "name": name, "start": a.isoformat(timespec="seconds"), "end": b.isoformat(timespec="seconds"),
+                        "startDate": a.strftime("%Y-%m-%dT%H:%M:%S"), "endDate": b.strftime("%Y-%m-%dT%H:%M:%S"), "numberOfParticipants": taken, "maxParticipants": cap,
+                        "availablePlaces": cap - taken, "room": room, "assignedTo": (st["firstName"] + " " + st["lastName"]).strip(), "staffId": sid})
+# Pocket ID simulato: MOCK_PASSWORD=0 = accesso da internet (solo Pocket ID), altrimenti come in casa (password)
+PASSWORD_LOGIN = os.environ.get("MOCK_PASSWORD", "1") != "0"
+OIDC = {"linked": False}
+
 # Registro: MOCK_LOG=info|warn|error sceglie la riga peggiore delle ultime ore (per provare i colori della campanella).
 _LV = os.environ.get("MOCK_LOG", "error")
 LOG = [{"time": iso(0), "level": "info", "profileId": "p1", "text": "Calendario aggiornato"},
@@ -65,11 +93,22 @@ SECURITY = json.loads('{"punteggio": 88, "livello": "medio", "controlli": [{"are
 
 def route(method, path, query="", body=None):
     p = path
-    if p == "/api/v1/setup": return {"version": "mock", "needsSetup": False}
+    if p == "/api/v1/setup": return {"version": "mock", "needsSetup": False, "oidc": True, "passwordLogin": PASSWORD_LOGIN, "fromInternet": not PASSWORD_LOGIN}
     USER = {"id": "u1", "username": "admin", "displayName": "Prova", "isAdmin": True}
     if p in ("/healthz", "/api/v1/healthz"): return {"status": "ok", "version": "mock"}
-    if p == "/api/v1/auth/login": return {"token": "mock", "user": USER, "version": "mock", "push": False}
-    if p == "/api/v1/me": return {"user": USER, "version": "mock", "push": False, "myProfileId": "p1"}
+    if p == "/api/v1/auth/login":
+        if not PASSWORD_LOGIN: return 403, {"error": "da internet si entra con Pocket ID: utente e password valgono solo in casa o con la VPN"}
+        return {"token": "mock", "user": USER, "version": "mock", "push": False}
+    if p == "/api/v1/auth/oidc/exchange":
+        if not body or body.get("code") != "mock-code" or not body.get("verifier"): return 401, {"error": "codice di accesso non valido o scaduto: riprova"}
+        OIDC["linked"] = True
+        return {"token": "mock", "user": dict(USER, oidcLinked=True), "version": "mock", "push": False, "selfOnly": True}
+    if p == "/api/v1/me/oidc/link": return {"path": "/auth/oidc/start?ticket=mock-ticket"}
+    if p == "/api/v1/me/oidc" and method == "DELETE":
+        OIDC["linked"] = False
+        return {"ok": True}
+    if p == "/api/v1/me": return {"user": dict(USER, oidcLinked=OIDC["linked"]), "version": "mock", "push": False, "myProfileId": "p1", "oidc": True, "oidcLinked": OIDC["linked"]}
+    if p.endswith("/staff"): return STAFF
     if p == "/api/v1/profiles": return [{"id": "p1", "userId": "u1", "label": "Daniela", "username": "prova@example.com", "facilityUrl": "https://example.com", "facilityId": "f1", "facilityName": "Wellness Town", "activeBookings": 1, "maxBookings": 5, "limits": [{"pattern": "Reformer", "active": 1, "max": 3, "perWeek": 2, "thisWeek": 1}]}]
     if p == "/api/v1/status": return {"version": "mock", "startedAt": iso(-5), "nextWake": iso(0), "profiles": 1, "items": 2, "activeItems": 1, "push": False, "telegram": True}
     if p == "/api/v1/log/summary": return log_summary(query)
@@ -125,8 +164,17 @@ class H(SimpleHTTPRequestHandler):
         if isinstance(out, tuple): code, out = out
         body = json.dumps(out).encode()
         self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def _redirect(self, to):
+        self.send_response(302); self.send_header("Location", to); self.end_headers()
     def do_GET(self):
         u = urlparse(self.path)
+        if u.path == "/auth/oidc/start":   # Pocket ID simulato: torna subito all'app (o alla web UI)
+            q = dict(kv.split("=", 1) for kv in u.query.split("&") if "=" in kv)
+            if "ticket" in q:
+                OIDC["linked"] = True
+                return self._redirect("wellnessbooking://oidc?linked=1")
+            if len(q.get("challenge", "")) != 43: return self._redirect("wellnessbooking://oidc?error=sfida+PKCE+mancante")
+            return self._redirect("wellnessbooking://oidc?code=mock-code" if q.get("client") == "app" else "/?oidc_code=mock-code")
         if u.path.startswith("/api/") or u.path == "/healthz": return self._api("GET")
         if u.path.startswith("/ui/"): self.path = u.path[3:]
         elif u.path == "/": self.path = "/index.html"

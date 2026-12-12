@@ -89,3 +89,36 @@ func TestPublicProfileName(t *testing.T) {
 		t.Fatalf("senza sessione: %v", err)
 	}
 }
+
+// I trainer: lettura autenticata, solo id/nome/foto (in https), voci senza id scartate.
+func TestSearchStaff(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v2/enduser/staff/SearchStaff" || r.URL.Query().Get("facilityId") != "fac1" || r.URL.Query().Get("onlyWithPublicProfile") != "true" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`[{"id":"s1","firstName":"Trainer","lastName":"Uno","pictureUrl":"http://img/s1.jpg","roles":["x"]},{"id":"","firstName":"Senza"},{"id":"s2","firstName":"Allenatrice","lastName":"Due"}]`))
+	}))
+	defer srv.Close()
+	old := coreURL
+	coreURL = srv.URL
+	defer func() { coreURL = old }()
+
+	if _, err := New().SearchStaff(context.Background(), "fac1", nil); err != ErrUnauthorized {
+		t.Fatalf("senza sessione: atteso ErrUnauthorized, avuto %v", err)
+	}
+	if _, err := New().SearchStaff(context.Background(), "fac1", &Session{Token: "altro"}); err != ErrUnauthorized {
+		t.Fatalf("token rifiutato: atteso ErrUnauthorized, avuto %v", err)
+	}
+	list, err := New().SearchStaff(context.Background(), "fac1", &Session{Token: "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || list[0].ID != "s1" || list[0].PictureURL != "https://img/s1.jpg" || list[1].FirstName != "Allenatrice" {
+		t.Fatalf("elenco errato: %+v", list)
+	}
+}

@@ -60,12 +60,44 @@ async function api(path, opts = {}) {
 }
 const msg = (el, text, ok) => { el.innerHTML = text ? `<div class="msg ${ok ? 'ok' : 'err'}">${esc(text)}</div>` : ''; };
 
+/* ---------- Pocket ID (0.2.25): da internet si entra solo con Pocket ID, in casa con utente e password ---------- */
+let flash = null; // messaggio da mostrare dopo il ritorno da Pocket ID
+const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function pocketLogin() {
+  if (!window.crypto || !crypto.subtle) { flash = { text: i18n.t('Per Pocket ID serve l\'indirizzo https del gateway.') }; return render(); }
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  sessionStorage.setItem('wg.oidcVerifier', verifier);
+  location.href = '/auth/oidc/start?client=web&challenge=' + challenge;
+}
+async function pocketLink() {
+  const r = await api('/me/oidc/link', { method: 'POST', body: { client: 'web' } });
+  location.href = r.path;
+}
+// ritorno da Pocket ID: ?oidc_code (accesso), ?oidc_linked (collegamento), ?oidc_error
+async function pocketReturn() {
+  const q = new URLSearchParams(location.search);
+  if (![...q.keys()].some(k => k.startsWith('oidc_'))) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  if (q.get('oidc_error')) flash = { text: 'Pocket ID: ' + q.get('oidc_error') };
+  if (q.get('oidc_linked')) { flash = { text: i18n.t('Pocket ID collegato: da internet ora entri con Pocket ID.'), ok: true }; location.hash = 'settings'; }
+  if (q.get('oidc_code')) {
+    const verifier = sessionStorage.getItem('wg.oidcVerifier') || '';
+    sessionStorage.removeItem('wg.oidcVerifier');
+    try {
+      const r = await api('/auth/oidc/exchange', { method: 'POST', body: { code: q.get('oidc_code'), verifier, deviceName: 'Web UI (Pocket ID)' } });
+      token = r.token; sessionStorage.setItem('wg.token', token);
+    } catch (e) { flash = { text: 'Pocket ID: ' + e.message }; }
+  }
+}
+
 async function render() {
+  await pocketReturn();
   const st = await fetch('/api/v1/setup').then(r => r.json());
   $('#version').textContent = st.version;
   if (st.needsSetup) return walkthrough(st);
-  if (!token) return loginView();
-  try { me = await api('/me'); } catch { return loginView(); }
+  if (!token) return loginView(st);
+  try { me = await api('/me'); } catch { return loginView(st); }
   setNav(true); refreshBell();
   $('#version').textContent = `${st.version} · ${me.user.displayName}`;
   profiles = await api('/profiles');
@@ -146,11 +178,23 @@ async function addProfileFromForm(m, done) {
 }
 
 /* ---------- login ---------- */
-function loginView() {
+function loginView(st) {
   setNav(false); setTitle('Accedi');
+  const showFlash = () => { if (flash) { msg($('#m'), flash.text, flash.ok); flash = null; } };
+  if (st && st.oidc && st.passwordLogin === false) {
+    // da internet: solo Pocket ID (Simone, 12/12/2026)
+    main.innerHTML = `<div class="card login">
+      <p>Da internet si entra con Pocket ID (passkey).</p>
+      <div id="m"></div><p><button class="primary" id="pid">Accedi con Pocket ID</button></p>
+      <p class="mut" style="margin-bottom:0">Utente e password valgono solo in casa o con la VPN. La prima volta collega Pocket ID da Impostazioni › Pocket ID, entrando in casa o dall'app già collegata.</p></div>`;
+    $('#pid').onclick = () => pocketLogin();
+    showFlash();
+    return;
+  }
   main.innerHTML = `<div class="card login">
     <label style="margin-top:4px">Nome utente</label><input id="lu" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password">
     <div id="m"></div><p><button class="primary" id="go">Entra</button></p></div>`;
+  showFlash();
   const go = async () => {
     try { const r = await api('/auth/login', { method: 'POST', body: { username: $('#lu').value, password: $('#lp').value, deviceName: 'Web UI' } }); token = r.token; sessionStorage.setItem('wg.token', token); render(); }
     catch (e) { msg($('#m'), e.message); }
@@ -403,7 +447,7 @@ function profileCardHTML(c) {
 async function profilesView() {
   const admin = me.user.isAdmin;
   main.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">Utenti e account mywellness</h2><span class="sp"></span>${admin ? '<button class="primary" id="newu">+ Nuovo utente</button>' : ''}</div>
-    <p class="mut">Ogni utente entra nell'app con nome utente e password del gateway. Un utente normale ha il suo account Technogym mywellness e vede solo quello; un amministratore vede e gestisce tutti i profili e può anche essere solo locale, senza account mywellness. Tocca un utente per modificare tutti i suoi parametri.</p>
+    <p class="mut">Ogni utente entra con nome utente e password del gateway in casa e con la VPN, con Pocket ID da internet. Un utente normale ha il suo account Technogym mywellness e vede solo quello; un amministratore vede e gestisce tutti i profili e può anche essere solo locale, senza account mywellness. Tocca un utente per modificare tutti i suoi parametri.</p>
     <div id="m"></div><div id="ulist"></div></div>
     <div class="card"><h2>Account mywellness senza utente</h2><p class="mut">Account rimasti senza persona (per esempio dopo l'eliminazione di un utente): assegnali a un utente dalla sua finestra, oppure rimuovili.</p><div id="orph"></div></div>
     <dialog id="udlg"></dialog>`;
@@ -411,7 +455,7 @@ async function profilesView() {
   const load = async () => {
     profiles = await api('/profiles');
     users = admin ? await api('/users') : [me.user];
-    $('#ulist').innerHTML = `<div class="tw"><table class="utable"><tr><th>Nome utente</th><th>Nome</th><th>Ruolo</th><th>Account mywellness</th><th>Centro</th><th>Attive</th><th>Login mywellness</th></tr>${users.map(u => { const mineAll = profiles.filter(p => p.userId === u.id); const pr = mineAll[0]; return `<tr class="urow" data-u="${u.id}" style="cursor:pointer"><td><div class="row" style="gap:8px">${avatar(pr, u.displayName)}<b>${esc(u.username)}</b></div></td><td>${esc(u.displayName)}${pr && pr.displayName ? `<br><small class="mut">${esc(pr.displayName)}${pr.nickName ? ' · ' + esc(pr.nickName) : ''}</small>` : ''}</td><td>${u.isAdmin ? '<span class="badge bursting">admin</span>' : '<span class="badge">utente</span>'}</td>
+    $('#ulist').innerHTML = `<div class="tw"><table class="utable"><tr><th>Nome utente</th><th>Nome</th><th>Ruolo</th><th>Account mywellness</th><th>Centro</th><th>Attive</th><th>Login mywellness</th></tr>${users.map(u => { const mineAll = profiles.filter(p => p.userId === u.id); const pr = mineAll[0]; return `<tr class="urow" data-u="${u.id}" style="cursor:pointer"><td><div class="row" style="gap:8px">${avatar(pr, u.displayName)}<b>${esc(u.username)}</b></div></td><td>${esc(u.displayName)}${pr && pr.displayName ? `<br><small class="mut">${esc(pr.displayName)}${pr.nickName ? ' · ' + esc(pr.nickName) : ''}</small>` : ''}</td><td>${u.isAdmin ? '<span class="badge bursting">admin</span>' : '<span class="badge">utente</span>'}${u.oidcLinked ? ' <span class="badge booked">Pocket ID</span>' : ''}</td>
       <td>${pr ? `${esc(pr.username)}${pr.ownerUserIds && pr.ownerUserIds.length ? ' 🔒' : ''}` : '<span class="badge failed">nessuno</span>'}</td><td>${mineAll.map(p => esc(p.facilityName)).join('<br>')}</td><td>${mineAll.map(p => `${p.activeBookings}/${p.maxBookings}`).join('<br>')}</td>
       <td>${pr ? (pr.lastLoginError ? `<span class="lv-error">${esc(pr.lastLoginError)}</span>` : pr.lastLoginAt ? `<span class="lv-success">ok ${fmtD(pr.lastLoginAt)}</span>` : '—') : ''}</td></tr>`; }).join('')}</table></div>`;
     main.querySelectorAll('.urow').forEach(r => r.onclick = () => openUser(users.find(u => u.id === r.dataset.u)));
@@ -556,6 +600,11 @@ async function settings(scope) {
       <div><label>Lingua</label><select id="lang"><option value="it">Italiano</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option></select></div>
       <div><label>Colore app</label>${colorPicker()}</div>
     </div><p class="mut" style="margin-bottom:0">Valgono per questo browser.</p>`)}
+    ${me.oidc ? fold('pocketid', '🔑 <span>Pocket ID</span>', me.oidcLinked
+      ? `<p><span class="badge booked">Collegato</span> Da internet entri con Pocket ID (passkey); in casa e con la VPN anche con utente e password.</p>
+         <div id="pidmsg"></div><p class="row" style="margin-bottom:0"><button type="button" class="small" id="pidrelink">Collega un altro account</button><button type="button" class="danger" id="pidunlink">Scollega Pocket ID</button></p>`
+      : `<p><span class="badge">Non collegato</span> Da internet si entra solo con Pocket ID: collegalo una volta qui. Ti chiederà la passkey e poi tornerai su questa pagina.</p>
+         <div id="pidmsg"></div><p style="margin-bottom:0"><button type="button" class="primary" id="pidlink">Collega Pocket ID</button></p>`, { extra: me.oidcLinked ? '' : '<span class="badge failed">da fare</span>' }) : ''}
     ${me.user.isAdmin ? fold('security', '🛡️ <span>Livello di sicurezza</span>','<p class="mut">Calcolo in corso…</p>', { bodyId: 'seccard', extra: '<span class="badge" id="secbadge" hidden></span>' }) : ''}
     ${fold('closures', 'Chiusure del centro', '<p class="mut">Caricamento…</p>', { bodyId: 'closecard' })}
     ${fold('engine', 'Motore e regole di prenotazione', `
@@ -580,6 +629,12 @@ async function settings(scope) {
     <p style="margin-bottom:0"><button class="small" id="tn">Invia notifica di prova ai miei dispositivi</button> <span id="tnm" class="mut"></span></p>`, { extra: `<span class="mut fold-x">${esc(st.version)}</span>` })}`;
   i18n.bindPrefs(); bindColorPicker(); bindFolds(main);
   if ($('#seccard')) securityCard($('#seccard'), $('#secbadge'));
+  for (const id of ['pidlink', 'pidrelink']) if ($('#' + id)) $('#' + id).onclick = async () => { try { await pocketLink(); } catch (e) { msg($('#pidmsg'), e.message); } };
+  if ($('#pidunlink')) $('#pidunlink').onclick = async () => {
+    if (!confirm(i18n.t('Scollegare Pocket ID? Da internet non potrai più entrare finché non lo ricolleghi (in casa resta la password).'))) return;
+    try { await api('/me/oidc', { method: 'DELETE' }); render(); } catch (e) { msg($('#pidmsg'), e.message); }
+  };
+  if (flash && $('#pidmsg')) { msg($('#pidmsg'), flash.text, flash.ok); const d = main.querySelector('[data-fold="pocketid"]'); if (d) d.open = true; flash = null; }
   closuresCard($('#closecard'));
   let rules = s.openRules.slice();
   if (!ro && rules.length === 1) rules.unshift({ pattern: '', daysBefore: 3, hour: 5, minute: 0 });   // riga d'esempio da completare

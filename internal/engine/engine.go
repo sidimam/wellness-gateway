@@ -38,12 +38,14 @@ type Engine struct {
 	dayCache     map[string]calendar  // per profilo|giorno: ultima lettura dell'osservazione (condivisa tra le lezioni del giorno)
 	sessOK       map[string]time.Time // per profilo: ultima verifica positiva della sessione (GetLoginStatus)
 	nextPoll     map[string]time.Time
-	probes       map[string]calendar  // per struttura|giorno: ultima lettura PUBBLICA (senza token) dell'osservazione
-	lastAuth     map[string]time.Time // per item: ultima lettura autenticata durante l'osservazione
-	lastWarn     map[string]time.Time // per item: ultimo avviso di rete nel registro
-	peopleAt     map[string]time.Time // per lezione: ultima lettura dei partecipanti
-	limitBlocked map[string]bool      // per item: bloccato da un limite (settimanale), niente ritmo accelerato
-	pubKeysOnce  sync.Once            // una volta per avvio: nomi dei campi del profilo pubblico nel registro
+	probes       map[string]calendar   // per struttura|giorno: ultima lettura PUBBLICA (senza token) dell'osservazione
+	lastAuth     map[string]time.Time  // per item: ultima lettura autenticata durante l'osservazione
+	lastWarn     map[string]time.Time  // per item: ultimo avviso di rete nel registro
+	peopleAt     map[string]time.Time  // per lezione: ultima lettura dei partecipanti
+	limitBlocked map[string]bool       // per item: bloccato da un limite (settimanale), niente ritmo accelerato
+	failedAt     map[string]time.Time  // per item: ultimo tentativo fallito («Failed») pur con posti liberi (regola della sala chiusa)
+	staff        map[string]staffCache // per struttura: trainer con profilo pubblico (filtro con le foto, 0.2.25)
+	pubKeysOnce  sync.Once             // una volta per avvio: nomi dei campi del profilo pubblico nel registro
 	lastFull     time.Time
 	wake         chan struct{}
 	NextWake     time.Time
@@ -57,7 +59,7 @@ type calendar struct {
 
 // New crea il motore.
 func New(st *store.Store, push *apns.Client) *Engine {
-	return &Engine{Store: st, MW: mywellness.New(), Push: push, calendars: map[string]calendar{}, dayCache: map[string]calendar{}, sessOK: map[string]time.Time{}, nextPoll: map[string]time.Time{}, probes: map[string]calendar{}, lastAuth: map[string]time.Time{}, lastWarn: map[string]time.Time{}, peopleAt: map[string]time.Time{}, limitBlocked: map[string]bool{}, wake: make(chan struct{}, 1), Started: time.Now()}
+	return &Engine{Store: st, MW: mywellness.New(), Push: push, calendars: map[string]calendar{}, dayCache: map[string]calendar{}, sessOK: map[string]time.Time{}, nextPoll: map[string]time.Time{}, probes: map[string]calendar{}, lastAuth: map[string]time.Time{}, lastWarn: map[string]time.Time{}, peopleAt: map[string]time.Time{}, limitBlocked: map[string]bool{}, failedAt: map[string]time.Time{}, staff: map[string]staffCache{}, wake: make(chan struct{}, 1), Started: time.Now()}
 }
 
 // Kick sveglia il loop (dopo modifiche da API).
@@ -154,6 +156,17 @@ func (e *Engine) Run(ctx context.Context) {
 				e.setItem(it.ID, func(x *model.Item) { x.State = model.StateExpired; x.LastMessage = "Prenotazioni chiuse" })
 				e.logf("warn", it.ProfileID, "scaduta: %s %s", it.Name, fmtTime(it.Start))
 				continue
+			}
+			if it.PausedUntil != nil {
+				if paused(it, now) {
+					wake = minT(wake, *it.PausedUntil)
+					continue
+				}
+				// il giorno dopo: si riprova, con una lettura autenticata subito per rivedere lo stato della sala
+				e.setItem(it.ID, func(x *model.Item) { x.PausedUntil = nil; x.LastMessage = "Riprovo dopo la sala chiusa" })
+				delete(e.lastAuth, it.ID)
+				delete(e.nextPoll, it.ID)
+				e.logf("info", it.ProfileID, "%s %s: riprovo dopo la sala chiusa", it.Name, fmtTime(it.Start))
 			}
 			s := e.settingsFor(it.ProfileID) // impostazioni personali dell'utente del profilo
 			switch it.State {
@@ -968,7 +981,12 @@ func (e *Engine) RemoveItem(ctx context.Context, id string, rule bool, by string
 
 // Retry riporta un item fallito in attesa.
 func (e *Engine) Retry(id string) {
-	e.setItem(id, func(x *model.Item) { x.State = model.StatePending; x.LastMessage = ""; x.Attempts = 0 })
+	e.setItem(id, func(x *model.Item) {
+		x.State = model.StatePending
+		x.LastMessage = ""
+		x.Attempts = 0
+		x.PausedUntil = nil
+	})
 	delete(e.nextPoll, id)
 	e.Kick()
 }
@@ -1150,6 +1168,11 @@ func (e *Engine) attempt(ctx context.Context, id, reason string) {
 }
 
 func (e *Engine) handle(it model.Item, res mywellness.BookResult, reason string) {
+	if res.Outcome == mywellness.Failed {
+		e.failedAt[it.ID] = time.Now()
+	} else {
+		delete(e.failedAt, it.ID)
+	}
 	switch res.Outcome {
 	case mywellness.Booked:
 		e.markBooked(it, "Prenotata ("+reason+")")
@@ -1211,11 +1234,13 @@ func (e *Engine) watch(ctx context.Context, id string) {
 		return
 	}
 	var ev *mywellness.ClassEvent
+	var authEvents []mywellness.ClassEvent
 	authenticated := false
 	if la := e.lastAuth[id]; time.Since(la) >= 60*time.Second {
 		if events, err := e.dayEvents(ctx, it.ProfileID, it.Start); err == nil {
 			e.lastAuth[id] = time.Now()
 			authenticated = true
+			authEvents = events
 			ev = findEvent(events, it)
 		} else {
 			e.netWarn(it, err)
@@ -1239,6 +1264,9 @@ func (e *Engine) watch(ctx context.Context, id string) {
 	if authenticated && ev.IsParticipant {
 		e.markBooked(it, "Posto confermato dal calendario")
 		return
+	}
+	if authenticated && authEvents != nil && e.checkRoom(it, *ev, authEvents) {
+		return // sala chiusa: ferma fino al giorno dopo
 	}
 	// prima dell'apertura comunicata dal centro i posti risultano liberi ma la prenotazione risponde HTTP 400:
 	// niente tentativi a vuoto (il 2/11 la Reformer veniva tentata ogni 15 s dalle 05:03 alle 07:00)

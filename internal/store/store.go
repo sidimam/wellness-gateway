@@ -184,7 +184,7 @@ func (s *Store) statePersisted() (persisted, error) {
 	p := persisted{Settings: s.state.Settings, UserSettings: s.state.UserSettings, Closures: s.state.Closures,
 		HolidayOpen: s.state.HolidayOpen, Items: s.state.Items, Log: s.state.Log}
 	for _, u := range s.state.Users {
-		p.Users = append(p.Users, userP{User: u, PasswordHash: u.PasswordHash, Salt: u.Salt})
+		p.Users = append(p.Users, userP{User: u, PasswordHash: u.PasswordHash, Salt: u.Salt, OIDCSub: u.OIDCSub})
 	}
 	for _, d := range s.state.Devices {
 		p.Devices = append(p.Devices, deviceP{Device: d, TokenHash: d.Token})
@@ -216,6 +216,7 @@ type userP struct {
 	model.User
 	PasswordHash string `json:"passwordHash"`
 	Salt         string `json:"salt"`
+	OIDCSub      string `json:"oidcSub,omitempty"` // Pocket ID (0.2.25)
 }
 type deviceP struct {
 	model.Device
@@ -253,7 +254,7 @@ func (s *Store) unmarshal(data []byte) error {
 	s.state = model.State{Settings: p.Settings, UserSettings: p.UserSettings, Closures: p.Closures,
 		HolidayOpen: p.HolidayOpen, Items: p.Items, Log: p.Log}
 	for _, u := range p.Users {
-		u.User.PasswordHash, u.User.Salt = u.PasswordHash, u.Salt
+		u.User.PasswordHash, u.User.Salt, u.User.OIDCSub = u.PasswordHash, u.Salt, u.OIDCSub
 		s.state.Users = append(s.state.Users, u.User)
 	}
 	for _, d := range p.Devices {
