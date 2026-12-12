@@ -21,7 +21,12 @@
   <DonateLink/>
   <Beta>False</Beta>
   <Date>2026-12-07</Date>
-  <Changes>### 2026-12-07 (v0.2.24)
+  <Changes>### 2026-12-12 (v0.2.25)
+- Optional Pocket ID (OIDC) sign-in: set OIDC_ISSUER and OIDC_CLIENT_ID, and put OIDC_CLIENT_SECRET in a 600 file loaded with --env-file in Extra Parameters. From the internet only Pocket ID is then accepted; username and password keep working at home and over the VPN.
+- A class whose whole room looks closed is paused until the next day instead of being retried every few seconds.
+- Trainer list with pictures for the app's trainer filter.
+
+### 2026-12-07 (v0.2.24)
 - The hourly read of the MOVEs leaderboard is gone (mywellness always returned it empty); old app builds still get an empty reply.
 - Web UI: status bell next to Registro (blue info, orange warnings, red errors, with the count); the People note opens from an (i) button.
 - New API: GET /api/v1/log/summary.
@@ -176,6 +181,8 @@
   <Config Name="Telegram bot token" Target="TELEGRAM_TOKEN" Default="" Mode="" Description="Bot token (BotFather) for booking notices and the daily summary. Empty = Telegram off." Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="Telegram chat id" Target="TELEGRAM_CHAT_ID" Default="" Mode="" Description="Chat (or group) that receives the notices." Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="Telegram summary hour" Target="TELEGRAM_SUMMARY_HOUR" Default="21" Mode="" Description="Hour (Europe/Rome) of the daily summary, -1 = none." Type="Variable" Display="advanced" Required="false" Mask="false">21</Config>
+  <Config Name="Pocket ID issuer" Target="OIDC_ISSUER" Default="" Mode="" Description="OIDC issuer for Pocket ID sign-in (e.g. https://id.example.com). Empty = off. Needs OIDC_CLIENT_ID and OIDC_CLIENT_SECRET (the secret in an --env-file)." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Pocket ID client id" Target="OIDC_CLIENT_ID" Default="" Mode="" Description="Client id of the Pocket ID client (callbacks PUBLIC_URL/auth/oidc/callback and http://NAS:8585/auth/oidc/callback)." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
   <Config Name="Secret key (optional)" Target="WG_SECRET_KEY" Default="" Mode="" Description="Key for mywellness passwords: hex: followed by 64 hex characters (e.g. the content of /config/secret.key, then delete that file) or a passphrase. If empty a random key is generated in /config/secret.key." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
   <Config Name="Security summary token" Target="POSTURE_TOKEN" Default="" Mode="" Description="Read-only token for GET /api/sicurezza/riepilogo (security level numbers for a dashboard such as Homepage). Empty = endpoint off (404). Better: delete this variable and add --env-file=/path/posture.env (600, POSTURE_TOKEN=...) to Extra Parameters; do not use both, the empty variable would win." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
   <Config Name="Timezone" Target="TZ" Default="Europe/Rome" Mode="" Description="Timezone for logs." Type="Variable" Display="advanced" Required="false" Mask="false">Europe/Rome</Config>

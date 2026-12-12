@@ -13,6 +13,8 @@ Why a server? iOS never runs an app at an exact time in the background, and the 
 - **Watching**: when a class is full the gateway joins the waiting list and polls the schedule every N seconds (tighter in the last useful hours before the 2-hour cancellation deadline). As soon as `availablePlaces > 0` it calls `Book`.
 - **Recurrences**: "every Tuesday at 17:30" rules attach new occurrences as they appear in the schedule.
 - **Club closures** (since v0.2.16): on closure days the gateway makes no booking attempts. Italian national holidays are closed automatically (Easter included; mark a holiday open if the club opens), other closures are added in Settings (one day or a range, optionally a time window, with a reason). Tracked classes on those days become *closed* and resume by themselves if the closure is removed.
+- **Closed room** (since v0.2.25): when a watched class is *not available* for you and so is every other upcoming class in the same room that day (the room is closed, for example), the gateway stops trying and pauses that class until the next day at the opening time, with a line in the log, instead of retrying every few seconds. *Riprova* lifts the pause.
+- **Trainers** (since v0.2.25): `GET /api/v1/profiles/{id}/staff` lists the club's trainers that have a public profile (name and picture, cached 12 h), used by the app's *Trainer* filter.
 - **People**: participants of your classes (nickname, picture, how often seen) and classmates, stored in a SQLite database on the NAS; shown in the web UI and in the app. The club MOVEs leaderboard is no longer read since v0.2.24 (mywellness always returned it empty for this club); `GET /people/leaderboard` stays, empty, for older app builds.
 - **Several clubs** per mywellness account (one profile per club, same credentials).
 - **Watching**: free places read from the public schedule every 15 s and every 3 s in the last 4 hours (configurable), booked immediately with quick retries; account-safe because the reads are anonymous.
@@ -21,6 +23,7 @@ Why a server? iOS never runs an app at an exact time in the background, and the 
 - **Push**: APNs HTTP/2 with JWT (ES256), `interruption-level: time-sensitive`, no third-party libraries.
 - **Web UI** with a first-run walkthrough (admin → profiles → push → connect the app), bookings, schedule with class pictures, profiles, users, settings and activity log.
 - **Users and devices**: local accounts with PBKDF2-SHA256 passwords, per-device bearer tokens, login rate limiting, admin role.
+- **Pocket ID sign-in** (since v0.2.25, optional): OpenID Connect with any provider, built and tested with [Pocket ID](https://pocket-id.org) (passkeys). Once configured, from the internet (public hostname or Cloudflare) users sign in **only** with Pocket ID; username and password keep working at home and over the VPN. Every user links their Pocket ID account once, from the web UI at home (*Impostazioni → Pocket ID*) or from the app (*Altro → Pocket ID*).
 - Standard library only, single static binary, ~10 MB image, runs as `nobody:users` (99:100).
 
 ## Install on Unraid
@@ -35,6 +38,14 @@ With Docker Compose see [docker-compose.yml](docker-compose.yml).
 ### Remote access (Cloudflare Tunnel)
 
 Add a public hostname to your tunnel → service `HTTP`, URL `http://<nas-lan-ip>:8585`. Keep `TRUST_PROXY=true`. Optionally protect it with Cloudflare Access: allow by e-mail for the browser and add a *Service Auth* policy with a service token; the Wellness Booking app can send the token's `CF-Access-Client-Id`/`CF-Access-Client-Secret` headers (Altro → Header, or the *Collega al gateway* form).
+
+### Sign-in with Pocket ID (OIDC)
+
+1. In Pocket ID create a client: confidential, **PKCE on**, callback URLs `https://<public-host>/auth/oidc/callback` and `http://<nas-lan-ip>:8585/auth/oidc/callback`; restrict it to your family group if you like.
+2. Set `PUBLIC_URL` (it must be the public address), `OIDC_ISSUER` (e.g. `https://id.example.com`) and `OIDC_CLIENT_ID`; put `OIDC_CLIENT_SECRET=…` in a 600 file loaded with `--env-file=/boot/config/secrets/wellness-gateway-oidc.env` in *Extra Parameters*.
+3. Each user signs in at home with their password and links Pocket ID once (*Impostazioni → Pocket ID → Collega*). From then on the login page on the public address shows only *Accedi con Pocket ID*.
+
+Without the three `OIDC_*` values nothing changes: username and password work everywhere.
 
 ## Security level
 

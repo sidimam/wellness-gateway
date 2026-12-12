@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.25 (2026-12-12)
+- **Pocket ID sign-in** (optional): OpenID Connect with Pocket ID (or any OIDC provider), standard library only. With `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` set, the password login is refused from the internet (public hostname, Cloudflare headers or a public client address → 403) and the login page there shows only *Accedi con Pocket ID*; at home and over the VPN username and password keep working. Users link their account once (*Impostazioni → Pocket ID*, or *Altro → Pocket ID* in the app from build 35) and are matched only by `sub`. New routes `/auth/oidc/start`, `/auth/oidc/callback`, `POST /auth/oidc/exchange`, `POST /me/oidc/link`, `DELETE /me/oidc`, `DELETE /users/{id}/oidc`; `/setup` and `/me` say whether Pocket ID is on and linked. See [Configuration](Configuration), [API Reference](API-Reference) and [Security](Security).
+- **Closed room**: when a watched class and every other upcoming class in the same room that day are *not available*, the class is paused until the next day at the opening time instead of being retried every few seconds (`pausedUntil` on the item, *Riprova* clears it). On 12 Dec a closed room had produced 8,283 failed attempts in one day.
+- **Trainers**: `GET /profiles/{id}/staff` lists the club's trainers with a public profile (name, https picture, cached 12 h); classes carry `staffId`. Used by the trainer filter with photos of the Wellness Booking app (build 35).
+
 ## v0.2.24 (2026-12-07)
 No change to the booking engine.
 - **MOVEs leaderboard no longer read**: the people collector stops calling the mywellness leaderboard service every hour (it always answered an empty list for this club). `GET /people/leaderboard` stays for app builds up to 30, with the saved entries (empty) and `lastRead: null`; `leaderboard: []` stays in the member card.

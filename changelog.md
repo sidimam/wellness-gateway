@@ -5,6 +5,15 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-12
+- **Rilascio v0.2.25** (codice nei commit `52024af` e `d8c1da6`, voci qui sotto; questa voce nel commit del rilascio, con il
+  tag annotato `v0.2.25`). Simone: «quando hai fatto pubblica su testflight i miglioramenti richiesti e il nuovo
+  wellness-gateway». Documenti: README (sala chiusa, trainer, accesso con Pocket ID e come configurarlo), wiki
+  Configuration (`OIDC_*`), API-Reference (rotte Pocket ID, campi nuovi di `/setup` e `/me`, 403 del login da internet,
+  `/profiles/{id}/staff`, `staffId`, `pausedUntil`), Security, Web-UI, Architecture (sala chiusa), Changelog;
+  `<Changes>` e due variabili `OIDC_ISSUER`/`OIDC_CLIENT_ID` nel template Unraid del repo. Client «Wellness Gateway» creato
+  in Pocket ID (confidenziale, PKCE, ri-autenticazione, solo gruppo famiglia; ritorni pubblico e LAN; segreto in
+  `/boot/config/secrets/wellness-gateway-oidc.env`, mai stampato; chiave API temporanea accesa e spenta con lo script di
+  RepoCasa). Prove prima del tag: `go vet ./...`, `go test ./...` verdi, `gofmt -l` vuoto.
 - **Mock: foto dei trainer in PNG** (commit solo locale). `scripts/mockui.py` dava le foto dei sei trainer di prova come
   SVG in data URL, che `AsyncImage` dell'app non disegna: ora sono PNG generati dal mock (`/mock/face/<colore>.png`,
   160×160, con `zlib` e `struct` della libreria standard) e `/api/v1/profiles/{id}/staff` li restituisce con indirizzo

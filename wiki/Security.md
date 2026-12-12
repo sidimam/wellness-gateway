@@ -9,6 +9,8 @@
 - Images are published only after a Trivy scan with no fixable HIGH/CRITICAL vulnerability, and rebuilt every week to pick up
   fixes (see [Operations](Operations#images-and-ci-since-6-dec-2026)).
 
+- **Pocket ID** (since v0.2.25, optional): with `OIDC_*` set, the password login is refused from the internet (403) and only Pocket ID (passkeys) is accepted there; at home and over the VPN the password keeps working. The gateway is the OIDC client (stdlib only): PKCE S256 on both legs (app → gateway and gateway → provider), state bound to an HttpOnly cookie of the browser that started, nonce, ID token signature checked against the provider's JWKS (no `none`/HS), one-time codes of 60 s, users matched only by `sub`. The `sub` is never returned by the API.
+
 - **Isolation**: the iOS app logs in with `selfOnly`, so every person (administrators included) sees only their own profile and bookings on the phone. Regular users see only their own data on the web too; only administrators in the web UI see the whole family and manage users.
 
 ## Security level (since v0.2.14)
