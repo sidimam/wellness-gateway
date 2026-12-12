@@ -5,6 +5,27 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-12
+- **0.2.25 in produzione su Unraid** (tag annotato `v0.2.25` su `a54adf2`; questa voce nel commit successivo).
+  - **CI.** Run del tag `49017712512` verde (test e immagine, con Trivy). Immagine `0.2.25` con revisione `a54adf2`.
+  - **Deploy.** Nessuna prenotazione in partenza prima del 14/12 alle 05:01. Backup `state.json.bak-0.2.24-202612122045`
+    e `my-wellness-gateway.xml.bak-0.2.24-202612122045`; tolti quelli `-0.2.22-` (restano gli ultimi due, più
+    `bak-owners-202612071004` e `pre-0.2.15`). Nel template: tag `0.2.25`, `--env-file=/boot/config/secrets/wellness-gateway-oidc.env`
+    accanto a quello di `posture-wellness.env`, variabili `OIDC_ISSUER=https://id.manieridimambro.it` e `OIDC_CLIENT_ID`
+    del client «Wellness Gateway». `docker pull`, `update_container wellness-gateway`.
+  - **Verifica.** Container `healthy`, `no-new-privileges` e `CapDrop ALL` come prima, nel container le variabili `OIDC_*`
+    (solo i nomi controllati). Log: «Pocket ID attivo (https://id.manieridimambro.it): da internet accesso solo con Pocket
+    ID, in casa anche utente e password». `/healthz` `v0.2.25` in LAN e su `booking.manieridimambro.it`. `/api/v1/setup`:
+    in LAN `passwordLogin: true`, `fromInternet: false`; dal dominio pubblico `passwordLogin: false`, `fromInternet: true`.
+    Login a password dal dominio pubblico (utente inesistente) → 403 col messaggio. `/auth/oidc/start` → 302 verso
+    `id.manieridimambro.it/authorize` col client giusto, PKCE S256 e ritorno `https://booking.manieridimambro.it/auth/oidc/callback`
+    (da LAN `http://192.168.0.100:8585/auth/oidc/callback`), cookie `wg_oidc` `HttpOnly; Secure; SameSite=Lax`.
+  - **Sala chiusa in produzione.** Nove secondi dopo l'avvio, la Ginnastica Posturale di sabato 19 (Sala Fuoco) è andata in
+    pausa fino al 13/12 alle 07:00 («Sala Fuoco chiusa il 19/12? Questa e l'altra lezione della sala risultano «non
+    disponibili»»), invece dei tentativi ogni pochi secondi.
+  - **Immagini.** Tolta `0.2.24`: sul NAS resta solo `0.2.25`.
+  - **Wiki** pubblicata (commit `8d4cd1a` della wiki: API-Reference, Architecture, Changelog, Configuration, Security, Web-UI).
+  - Da fare per ognuno della famiglia: collegare Pocket ID una volta (in casa dalla web UI › Impostazioni › Pocket ID, o
+    dall'app build 35 › Altro › Pocket ID) prima di poter entrare da internet. Accesso vero con passkey non provato da qui.
 - **Rilascio v0.2.25** (codice nei commit `52024af` e `d8c1da6`, voci qui sotto; questa voce nel commit del rilascio, con il
   tag annotato `v0.2.25`). Simone: «quando hai fatto pubblica su testflight i miglioramenti richiesti e il nuovo
   wellness-gateway». Documenti: README (sala chiusa, trainer, accesso con Pocket ID e come configurarlo), wiki
