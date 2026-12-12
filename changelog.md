@@ -5,6 +5,12 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-12
+- **Mock: foto dei trainer in PNG** (commit solo locale). `scripts/mockui.py` dava le foto dei sei trainer di prova come
+  SVG in data URL, che `AsyncImage` dell'app non disegna: ora sono PNG generati dal mock (`/mock/face/<colore>.png`,
+  160×160, con `zlib` e `struct` della libreria standard) e `/api/v1/profiles/{id}/staff` li restituisce con indirizzo
+  assoluto preso dall'Host della richiesta, come gli URL https veri di mywellness. Prova: `curl` dell'elenco (4 foto,
+  2 trainer senza foto) e di una foto (200, `image/png`, PNG 160×160 valido); nell'app (build Debug, iPhone 18 Pro Max)
+  la griglia «Trainer» mostra le foto. `go vet`, `go test ./...` e `gofmt -l` puliti.
 - **Sala chiusa, trainer con foto, accesso con Pocket ID** (codice per la 0.2.25, commit solo locale finché non si pubblica).
   - **Sala chiusa.** Simone: «sembra che la sala fuoco sia chiusa infatti tutte le lezioni di quella sala non sono
     disponibili. quando è così incrocia i dati anche delle altre lezioni della stessa sala e se tutte nella stessa sala

@@ -3,7 +3,7 @@
 Serve ai test di non regressione nel browser senza toccare il gateway vero (niente mywellness, niente prenotazioni).
 Le risposte hanno tutti i campi che l'app iOS decodifica (un campo mancante dà «Non è stato possibile leggere i dati
 perché non sono presenti»). Uso: python3 scripts/mockui.py [porta]   → http://localhost:8599 (login con qualunque utente/password)."""
-import json, sys, os, datetime as dt
+import json, sys, os, re, struct, zlib, datetime as dt
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, unquote
 
@@ -43,7 +43,21 @@ CLASSES.append({"id": "c3", "partitionDate": 20261102, "name": "Group Reformer",
                 "tracked": {"id": "p1|c3|20261102", "profileId": "p1", "classId": "c3", "partitionDate": 20261102, "name": "Group Reformer", "start": iso(26), "end": iso(27), "state": "closed", "closureId": "cl1", "recurring": True, "attempts": 0, "lastMessage": "Centro chiuso: Club chiuso per manutenzione"}})
 # Trainer di prova (nomi inventati, foto finte o nessuna foto) e una settimana di lezioni in più sale, per i filtri
 # dell'app (0.2.25): «Orario di inizio», «Trainer» con le foto e «Stanza» come nell'app ufficiale.
-def face(color): return "data:image/svg+xml;utf8," + f"<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><rect width='200' height='200' fill='%23{color}'/><circle cx='100' cy='80' r='45' fill='%23fff'/><rect x='35' y='135' width='130' height='80' rx='60' fill='%23fff'/></svg>"
+# Le foto sono PNG servite dal mock (/mock/face/<colore>.png): AsyncImage dell'app non disegna gli SVG in data URL.
+# Il percorso diventa assoluto in route() con l'Host della richiesta, come gli URL https veri di mywellness.
+def face(color): return f"/mock/face/{color}.png"
+def face_png(color):
+    r, g, b = (int(color[i:i + 2], 16) for i in (0, 2, 4))
+    w = h = 160
+    rows = []
+    for y in range(h):
+        row = bytearray(b"\0")
+        for x in range(w):
+            white = (x - 80) ** 2 + (y - 64) ** 2 <= 36 ** 2 or (y >= 108 and ((x - 80) / 52) ** 2 + ((y - 152) / 44) ** 2 <= 1)
+            row += b"\xff\xff\xff" if white else bytes((r, g, b))
+        rows.append(bytes(row))
+    def chunk(t, data): return struct.pack(">I", len(data)) + t + data + struct.pack(">I", zlib.crc32(t + data) & 0xffffffff)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b"")
 STAFF = [{"id": "s1", "firstName": "Anna", "lastName": "Prova", "pictureUrl": face("2a9d8f")},
          {"id": "s2", "firstName": "Bruno", "lastName": "Esempio", "pictureUrl": face("e76f51")},
          {"id": "s3", "firstName": "Carla", "lastName": "Demo", "pictureUrl": face("264653")},
@@ -67,6 +81,7 @@ for d in range(0, 8):
                         "availablePlaces": cap - taken, "room": room, "assignedTo": (st["firstName"] + " " + st["lastName"]).strip(), "staffId": sid})
 # Pocket ID simulato: MOCK_PASSWORD=0 = accesso da internet (solo Pocket ID), altrimenti come in casa (password)
 PASSWORD_LOGIN = os.environ.get("MOCK_PASSWORD", "1") != "0"
+BASE = ""
 OIDC = {"linked": False}
 
 # Registro: MOCK_LOG=info|warn|error sceglie la riga peggiore delle ultime ore (per provare i colori della campanella).
@@ -108,7 +123,7 @@ def route(method, path, query="", body=None):
         OIDC["linked"] = False
         return {"ok": True}
     if p == "/api/v1/me": return {"user": dict(USER, oidcLinked=OIDC["linked"]), "version": "mock", "push": False, "myProfileId": "p1", "oidc": True, "oidcLinked": OIDC["linked"]}
-    if p.endswith("/staff"): return STAFF
+    if p.endswith("/staff"): return [dict(x, pictureUrl=BASE + x["pictureUrl"]) if x["pictureUrl"] else x for x in STAFF]
     if p == "/api/v1/profiles": return [{"id": "p1", "userId": "u1", "label": "Daniela", "username": "prova@example.com", "facilityUrl": "https://example.com", "facilityId": "f1", "facilityName": "Wellness Town", "activeBookings": 1, "maxBookings": 5, "limits": [{"pattern": "Reformer", "active": 1, "max": 3, "perWeek": 2, "thisWeek": 1}]}]
     if p == "/api/v1/status": return {"version": "mock", "startedAt": iso(-5), "nextWake": iso(0), "profiles": 1, "items": 2, "activeItems": 1, "push": False, "telegram": True}
     if p == "/api/v1/log/summary": return log_summary(query)
@@ -159,6 +174,8 @@ class H(SimpleHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         try: inp = json.loads(self.rfile.read(n) or b"null") if n else None
         except ValueError: inp = None
+        global BASE
+        BASE = "http://" + self.headers.get("Host", f"localhost:{PORT}")
         out = route(method, u.path, u.query, inp)
         code = 200
         if isinstance(out, tuple): code, out = out
@@ -175,6 +192,11 @@ class H(SimpleHTTPRequestHandler):
                 return self._redirect("wellnessbooking://oidc?linked=1")
             if len(q.get("challenge", "")) != 43: return self._redirect("wellnessbooking://oidc?error=sfida+PKCE+mancante")
             return self._redirect("wellnessbooking://oidc?code=mock-code" if q.get("client") == "app" else "/?oidc_code=mock-code")
+        m = re.fullmatch(r"/mock/face/([0-9a-f]{6})\.png", u.path)
+        if m:
+            img = face_png(m.group(1))
+            self.send_response(200); self.send_header("Content-Type", "image/png"); self.send_header("Content-Length", str(len(img))); self.end_headers()
+            return self.wfile.write(img)
         if u.path.startswith("/api/") or u.path == "/healthz": return self._api("GET")
         if u.path.startswith("/ui/"): self.path = u.path[3:]
         elif u.path == "/": self.path = "/index.html"
