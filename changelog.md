@@ -4,6 +4,42 @@ Una voce per ogni modifica, la più recente in alto, raggruppate per giorno. Ser
 senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, perché, dove, come è stato provato).
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
+## 2026-12-16
+- **Vacanze e abbonamenti sospesi per profilo: in quei giorni il gateway non prenota** (commit solo locale, non pubblicato;
+  uscirebbe con la 0.2.26). Simone: «fai in modo che nel gateway io possa inserire una sorta di calendario, ma anche
+  nell'app, di quando sarò in vacanza e di quando ho interrotto l'abbonamento, in modo tale che tu non vai a fare le
+  prenotazioni delle classi su TechnoGym» (esempio: abbonamento sospeso dal 23/12 al 4/1).
+  - **Modello.** Nuovo `model.Absence` (`profileIds`, `from`, `to` facoltativo, `kind` = `vacation` | `suspension`, nota
+    fino a 120 caratteri) in `State.Absences`, salvato nello stato (`persisted`, come chiede `TestPersistedHasEveryStateField`).
+    Un periodo diventa una `Closure` con `Source` = tipo (`AsClosure`), così motore, API e app vecchie riusano la chiusura del
+    centro: le lezioni di quei giorni passano a `state: closed`, con il nuovo campo `closureKind` sull'item.
+    `State.BlockAt(profilo, centro, giorno)` guarda prima le chiusure del centro, poi i periodi del profilo.
+  - **Motore.** Per ogni profilo, chiusure del centro più i suoi periodi. Lezione ferma con messaggio «In vacanza: <nota>» o
+    «Abbonamento sospeso»; tolto il periodo torna in attesa con «Vacanza tolta: torno a seguirla» (o «Sospensione
+    dell'abbonamento tolta», «Chiusura del centro tolta»). Per i periodi niente notifica push, solo una riga nel registro
+    (sono decisi da chi li inserisce). Le lezioni **già prenotate non vengono disdette da sole**: le risposte dell'API le
+    elencano (`booked`) e web UI e app offrono «Disdici» (rotta esistente `/profiles/{id}/unbook`).
+  - **API.** `GET/POST /api/v1/absences`, `PUT/DELETE /api/v1/absences/{id}`. Ognuno vede e cambia solo i periodi dei
+    profili che vede (le app dei dispositivi solo i propri, anche se admin). Senza profili indicati il periodo vale per tutti
+    i profili visibili. Controlli: date AAAA-MM-GG, fine non prima dell'inizio, al massimo un anno, non già passato, niente
+    doppioni (409). Un periodo condiviso con profili che l'utente non vede: modificandolo si stacca un periodo nuovo per i
+    suoi profili, togliendolo si tolgono solo i suoi. I periodi finiti da più di 30 giorni si tolgono quando se ne aggiunge o se ne toglie uno. Togliendo un
+    profilo si toglie dai periodi. `closures` delle lezioni ha il campo `kind` per i periodi.
+  - **Web UI.** Nuovo riquadro «Vacanze e sospensioni» (prima di «Chiusure del centro»): elenco con data a riquadro (blu
+    vacanza, arancione sospensione), giorni, profili e lezioni ferme; modulo per aggiungere e modificare con tipo, date,
+    nota e profili; avviso arancione con le lezioni già prenotate e «Disdici». Lezioni e Prenotazioni mostrano «In vacanza»
+    o «Abbonamento sospeso» al posto di «Centro chiuso». Traduzioni in en/es/fr/de.
+  - **Mock** (`scripts/mockui.py`): periodi di prova, lezione prenotata dentro un periodo, rotte `/absences`.
+  - File: `internal/model/model.go`, `internal/engine/engine.go`, `internal/server/server.go`, `internal/server/absences.go`
+    (nuovo), `internal/store/store.go`, `internal/server/static/{app.js,app.css,i18n.js}`, `scripts/mockui.py`; prove nuove
+    `internal/model/absence_test.go`, `internal/engine/absence_test.go`, `internal/server/absences_test.go`.
+  - Prova: `go vet ./...`, `go test ./...` verdi, `gofmt -l` vuoto, `node --check` di `app.js` e `i18n.js`. Web UI nel browser
+    integrato contro il mock (porta 8599): aggiunto 23/12/2026 → 04/01/2027 «Abbonamento sospeso · Vacanze di Natale» (13
+    giorni, riquadro arancione); Modifica con un profilo solo e fine al 06/01 (15 giorni); «Disdici» toglie l'avviso; Elimina;
+    Lezioni con «In vacanza · Montagna» senza «Prenota»; Prenotazioni con il chip blu accanto a «Centro chiuso»; a 375 px
+    niente scorrimento orizzontale, console pulita. Non provato contro il gateway vero (regola: niente motore in locale sui
+    profili veri).
+
 ## 2026-12-12
 - **0.2.25 in produzione su Unraid** (tag annotato `v0.2.25` su `a54adf2`; questa voce nel commit successivo).
   - **CI.** Run del tag `49017712512` verde (test e immagine, con Trivy). Immagine `0.2.25` con revisione `a54adf2`.

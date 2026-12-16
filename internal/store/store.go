@@ -182,7 +182,7 @@ func (s *Store) flush() error {
 // chiaro, che sul disco va cifrata.
 func (s *Store) statePersisted() (persisted, error) {
 	p := persisted{Settings: s.state.Settings, UserSettings: s.state.UserSettings, Closures: s.state.Closures,
-		HolidayOpen: s.state.HolidayOpen, Items: s.state.Items, Log: s.state.Log}
+		HolidayOpen: s.state.HolidayOpen, Absences: s.state.Absences, Items: s.state.Items, Log: s.state.Log}
 	for _, u := range s.state.Users {
 		p.Users = append(p.Users, userP{User: u, PasswordHash: u.PasswordHash, Salt: u.Salt, OIDCSub: u.OIDCSub})
 	}
@@ -242,6 +242,7 @@ type persisted struct {
 	UserSettings map[string]model.Settings `json:"userSettings,omitempty"`
 	Closures     []model.Closure           `json:"closures,omitempty"`
 	HolidayOpen  []string                  `json:"holidayOpen,omitempty"`
+	Absences     []model.Absence           `json:"absences,omitempty"` // vacanze e sospensioni (0.2.26)
 	Log          []model.LogLine           `json:"log"`
 }
 
@@ -252,7 +253,7 @@ func (s *Store) unmarshal(data []byte) error {
 		return err
 	}
 	s.state = model.State{Settings: p.Settings, UserSettings: p.UserSettings, Closures: p.Closures,
-		HolidayOpen: p.HolidayOpen, Items: p.Items, Log: p.Log}
+		HolidayOpen: p.HolidayOpen, Absences: p.Absences, Items: p.Items, Log: p.Log}
 	for _, u := range p.Users {
 		u.User.PasswordHash, u.User.Salt, u.User.OIDCSub = u.PasswordHash, u.Salt, u.OIDCSub
 		s.state.Users = append(s.state.Users, u.User)

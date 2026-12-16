@@ -320,6 +320,32 @@
     'Segnare il centro aperto in questa festività? Il gateway tornerà a prenotare quel giorno.': ['Mark the club open on this holiday? The gateway will book on that day again.', '¿Marcar el centro abierto en este festivo? El gateway volverá a reservar ese día.', 'Marquer le club ouvert ce jour férié ? Le gateway réservera de nouveau ce jour-là.', 'Studio an diesem Feiertag als offen markieren? Das Gateway bucht an dem Tag wieder.'],
     'Togliere questa chiusura? Le lezioni ferme tornano in prenotazione.': ['Remove this closure? Classes on hold go back to booking.', '¿Quitar este cierre? Las clases en pausa vuelven a reservarse.', 'Retirer cette fermeture ? Les cours en pause reprennent la réservation.', 'Diesen Schließtag entfernen? Angehaltene Kurse werden wieder gebucht.'],
   });
+  // vacanze e abbonamenti sospesi (0.2.26)
+  Object.assign(T, {
+    'Vacanze e sospensioni': ['Holidays and suspensions', 'Vacaciones y suspensiones', 'Vacances et suspensions', 'Urlaub und Pausen'],
+    'In vacanza': ['On holiday', 'De vacaciones', 'En vacances', 'Im Urlaub'],
+    'Abbonamento sospeso': ['Membership paused', 'Abono suspendido', 'Abonnement suspendu', 'Mitgliedschaft pausiert'],
+    'abbonamento sospeso': ['membership paused', 'abono suspendido', 'abonnement suspendu', 'Mitgliedschaft pausiert'],
+    'vacanza': ['holiday', 'vacaciones', 'vacances', 'Urlaub'],
+    'in programma': ['scheduled', 'previstos', 'prévus', 'geplant'],
+    'giorno': ['day', 'día', 'jour', 'Tag'], 'giorni': ['days', 'días', 'jours', 'Tage'],
+    "Quando sei in vacanza o hai sospeso l'abbonamento il gateway non prenota le lezioni di quei profili: restano ferme e ripartono da sole quando il periodo finisce o lo togli. Le lezioni già prenotate restano: disdicile qui se non ci vai.": [
+      'While you are on holiday or your membership is paused the gateway does not book classes for those profiles: they stay on hold and resume by themselves when the period ends or you remove it. Classes already booked stay: cancel them here if you will not go.',
+      'Mientras estás de vacaciones o con el abono suspendido el gateway no reserva clases para esos perfiles: quedan en pausa y se reanudan solas cuando termina el periodo o lo quitas. Las clases ya reservadas se mantienen: anúlalas aquí si no vas a ir.',
+      'Pendant tes vacances ou si ton abonnement est suspendu, le gateway ne réserve pas de cours pour ces profils : ils restent en pause et reprennent seuls à la fin de la période ou quand tu la retires. Les cours déjà réservés restent : annule-les ici si tu n\'y vas pas.',
+      'Während du im Urlaub bist oder die Mitgliedschaft pausiert, bucht das Gateway für diese Profile keine Kurse: Sie bleiben angehalten und laufen von selbst weiter, wenn der Zeitraum endet oder du ihn entfernst. Bereits gebuchte Kurse bleiben: Storniere sie hier, wenn du nicht hingehst.'],
+    'Nessun periodo in programma.': ['No periods scheduled.', 'Ningún periodo previsto.', 'Aucune période prévue.', 'Keine Zeiträume geplant.'],
+    'Aggiungi periodo': ['Add period', 'Añadir periodo', 'Ajouter une période', 'Zeitraum hinzufügen'],
+    'Modifica periodo': ['Edit period', 'Editar periodo', 'Modifier la période', 'Zeitraum bearbeiten'],
+    'Salva modifiche': ['Save changes', 'Guardar cambios', 'Enregistrer', 'Änderungen speichern'],
+    'Tipo': ['Type', 'Tipo', 'Type', 'Art'], 'Nota': ['Note', 'Nota', 'Note', 'Notiz'], 'Per chi': ['For whom', 'Para quién', 'Pour qui', 'Für wen'],
+    'es. Vacanze di Natale': ['e.g. Christmas holidays', 'p. ej. Vacaciones de Navidad', 'ex. Vacances de Noël', 'z. B. Weihnachtsurlaub'],
+    'Già prenotate in questo periodo: il gateway non le disdice da solo.': ['Already booked in this period: the gateway does not cancel them by itself.', 'Ya reservadas en este periodo: el gateway no las anula solo.', 'Déjà réservés pendant cette période : le gateway ne les annule pas tout seul.', 'In diesem Zeitraum schon gebucht: Das Gateway storniert sie nicht von selbst.'],
+    'Togliere questo periodo? Le lezioni ferme tornano in prenotazione.': ['Remove this period? Classes on hold go back to booking.', '¿Quitar este periodo? Las clases en pausa vuelven a reservarse.', 'Retirer cette période ? Les cours en pause reviennent en réservation.', 'Diesen Zeitraum entfernen? Angehaltene Kurse werden wieder gebucht.'],
+    'Disdire questa lezione su mywellness?': ['Cancel this class on mywellness?', '¿Anular esta clase en mywellness?', 'Annuler ce cours sur mywellness ?', 'Diesen Kurs bei mywellness stornieren?'],
+    'Scegli almeno un profilo.': ['Choose at least one profile.', 'Elige al menos un perfil.', 'Choisis au moins un profil.', 'Wähle mindestens ein Profil.'],
+    'Attenzione: in questo periodo ci sono lezioni già prenotate. Il gateway non le disdice da solo: trovi il pulsante Disdici sotto il periodo.': ['Note: there are classes already booked in this period. The gateway does not cancel them by itself: you will find the Cancel button under the period.', 'Atención: en este periodo hay clases ya reservadas. El gateway no las anula solo: encontrarás el botón Anular bajo el periodo.', 'Attention : il y a des cours déjà réservés pendant cette période. Le gateway ne les annule pas tout seul : le bouton Annuler est sous la période.', 'Achtung: In diesem Zeitraum sind schon Kurse gebucht. Das Gateway storniert sie nicht von selbst: Den Button Stornieren findest du unter dem Zeitraum.'],
+  });
   T['Valgono per questo browser.'] = ['They apply to this browser.', 'Valen para este navegador.', 'Ils s\'appliquent à ce navigateur.', 'Gelten für diesen Browser.'];
   // aspetto dell'app (build 28): stesse traduzioni dell'app Wellness Booking
   Object.assign(T, {

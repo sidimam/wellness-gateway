@@ -231,6 +231,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 .dtile{flex:none;width:52px;height:56px;border-radius:11px;overflow:hidden;background:var(--card2);display:flex;flex-direction:column;text-align:center}
 .dtile .m{background:var(--purple);color:#fff;font-size:11px;font-weight:800;letter-spacing:.04em;line-height:1;padding:4px 0 3px;text-transform:uppercase}
 .dtile.hol .m{background:var(--red)}
+.dtile.vac .m{background:var(--blue)}.dtile.sus .m{background:var(--orange)}
+.badge.closed.vacation{background:var(--blue-a);color:var(--blue-t)}.badge.closed.suspension{background:var(--orange-a);color:var(--orange-t)}
 .dtile .d{flex:1;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
 .clo .ctitle{font-size:16px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
 .clo .cfoot{padding-top:6px}
@@ -288,7 +290,7 @@ tr:last-child>td,tr:last-child>th{border-bottom:0}
 .infobox{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--card2);color:var(--mut);font-size:14px;line-height:1.45}
 .lv-success{color:var(--ok)}.lv-warn{color:var(--warn)}.lv-error{color:var(--err)}.lv-info{color:var(--mut)}
 .msg{padding:10px 14px;border-radius:12px;margin:10px 0;font-size:14px;font-weight:500}
-.msg.err{background:var(--red-a);color:var(--red-t)}.msg.ok{background:var(--green-a);color:var(--green-t)}
+.msg.err{background:var(--red-a);color:var(--red-t)}.msg.warn{background:var(--orange-a);color:var(--orange-t)}.msg.ok{background:var(--green-a);color:var(--green-t)}
 .steps{display:flex;gap:8px;margin-bottom:16px}.steps span{flex:1;height:6px;border-radius:3px;background:var(--fill2)}.steps span.on{background:var(--tint)}
 .login{max-width:420px;margin:8px auto 0}
 .login button.primary{width:100%;margin-top:6px}

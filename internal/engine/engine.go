@@ -136,17 +136,23 @@ func (e *Engine) Run(ctx context.Context) {
 		wake := time.Now().Add(5 * time.Second)
 		var items []model.Item
 		var closures []model.Closure
-		facility := map[string]string{} // profilo → centro
+		facility := map[string]string{}        // profilo → centro
+		blocks := map[string][]model.Closure{} // profilo → chiusure del centro + sue assenze (0.2.26)
 		e.Store.Read(func(st *model.State) {
 			items = append(items, st.Items...)
 			closures = st.EffectiveClosures(time.Now(), mywellness.Rome) // inserite + festività nazionali
 			for _, p := range st.Profiles {
 				facility[p.ID] = p.FacilityID
+				blocks[p.ID] = append(append([]model.Closure{}, closures...), st.AbsenceClosures(p.ID)...)
 			}
 		})
 		now := time.Now()
 		for _, it := range items {
-			if e.applyClosure(it, closures, facility[it.ProfileID], now) {
+			bl, ok := blocks[it.ProfileID]
+			if !ok {
+				bl = closures
+			}
+			if e.applyClosure(it, bl, facility[it.ProfileID], now) {
 				continue
 			}
 			if it.State.Terminal() || it.State == model.StateFailed {
@@ -246,12 +252,33 @@ func closureCovering(it model.Item, closures []model.Closure, facilityID string)
 	return model.Closure{}, false
 }
 
-// closedMessage è il messaggio della lezione ferma per chiusura.
-func closedMessage(c model.Closure) string {
-	if c.Note != "" {
-		return "Centro chiuso: " + c.Note
+// closedTitle: «Centro chiuso», o «In vacanza» / «Abbonamento sospeso» per le assenze del profilo (0.2.26).
+func closedTitle(c model.Closure) string {
+	if model.IsAbsenceKind(c.Source) {
+		return model.AbsenceTitle(c.Source)
 	}
 	return "Centro chiuso"
+}
+
+// closedKind: il tipo di assenza da salvare nell'item fermo ("" per le chiusure del centro).
+func closedKind(c model.Closure) string {
+	if model.IsAbsenceKind(c.Source) {
+		return c.Source
+	}
+	return ""
+}
+
+// closedMessage è il messaggio della lezione ferma per chiusura o assenza.
+func closedMessage(c model.Closure) string {
+	if c.Note != "" {
+		return closedTitle(c) + ": " + c.Note
+	}
+	return closedTitle(c)
+}
+
+// closeItem segna l'item fermo per la chiusura o l'assenza c.
+func closeItem(x *model.Item, c model.Closure) {
+	x.State, x.ClosureID, x.ClosureKind, x.LastMessage = model.StateClosed, c.ID, closedKind(c), closedMessage(c)
 }
 
 // applyClosure gestisce le chiusure del centro per un item. Restituisce true se l'item non va trattato oltre
@@ -265,29 +292,35 @@ func (e *Engine) applyClosure(it model.Item, closures []model.Closure, facilityI
 			return true
 		}
 		if closed {
-			if closed && it.ClosureID != c.ID { // chiusura sostituita (es. modificata): aggiorna il riferimento
-				e.setItem(it.ID, func(x *model.Item) { x.ClosureID = c.ID; x.LastMessage = closedMessage(c) })
+			if it.ClosureID != c.ID || it.LastMessage != closedMessage(c) { // chiusura sostituita o modificata
+				e.setItem(it.ID, func(x *model.Item) { closeItem(x, c) })
 			}
 			return true
 		}
+		was := map[string]string{model.AbsenceVacation: "vacanza tolta", model.AbsenceSuspension: "sospensione dell'abbonamento tolta"}[it.ClosureKind]
+		if was == "" {
+			was = "chiusura del centro tolta"
+		}
 		e.setItem(it.ID, func(x *model.Item) {
-			x.State, x.ClosureID, x.Round, x.Attempts = model.StatePending, "", 0, 0
-			x.LastMessage = "Chiusura tolta: torno a seguirla"
+			x.State, x.ClosureID, x.ClosureKind, x.Round, x.Attempts = model.StatePending, "", "", 0, 0
+			x.LastMessage = strings.ToUpper(was[:1]) + was[1:] + ": torno a seguirla"
 		})
 		delete(e.nextPoll, it.ID)
-		e.logf("info", it.ProfileID, "%s %s: chiusura del centro tolta, torno a seguirla", it.Name, fmtTime(it.Start))
+		e.logf("info", it.ProfileID, "%s %s: %s, torno a seguirla", it.Name, fmtTime(it.Start), was)
 		return true
 	}
 	if !closed || it.State.Terminal() || !it.Start.After(now) {
 		return false
 	}
-	e.setItem(it.ID, func(x *model.Item) {
-		x.State, x.ClosureID = model.StateClosed, c.ID
-		x.LastMessage = closedMessage(c)
-	})
+	e.setItem(it.ID, func(x *model.Item) { closeItem(x, c) })
 	delete(e.nextPoll, it.ID)
-	e.logf("warn", it.ProfileID, "%s %s: %s, non provo a prenotare", it.Name, fmtTime(it.Start), strings.ToLower(closedMessage(c)[:1])+closedMessage(c)[1:])
-	e.notify(it.ProfileID, "Centro chiuso", fmt.Sprintf("%s %s: %s. Non provo a prenotarla.", it.Name, fmtTime(it.Start), strings.ToLower(closedMessage(c)[:1])+closedMessage(c)[1:]), false)
+	why := strings.ToLower(closedMessage(c)[:1]) + closedMessage(c)[1:]
+	if model.IsAbsenceKind(c.Source) { // l'assenza l'ha inserita l'utente: basta il registro, niente notifica
+		e.logf("info", it.ProfileID, "%s %s: %s, non provo a prenotare", it.Name, fmtTime(it.Start), why)
+		return true
+	}
+	e.logf("warn", it.ProfileID, "%s %s: %s, non provo a prenotare", it.Name, fmtTime(it.Start), why)
+	e.notify(it.ProfileID, "Centro chiuso", fmt.Sprintf("%s %s: %s. Non provo a prenotarla.", it.Name, fmtTime(it.Start), why), false)
 	return true
 }
 
@@ -299,10 +332,11 @@ func closureIn(st *model.State, profileID string, start time.Time) (model.Closur
 			fac = p.FacilityID
 		}
 	}
-	return st.ClosureAt(fac, start.In(mywellness.Rome))
+	return st.BlockAt(profileID, fac, start.In(mywellness.Rome))
 }
 
-// ClosureFor restituisce la chiusura che copre una lezione del profilo che inizia a start (per l'API).
+// ClosureFor restituisce la chiusura del centro o l'assenza del profilo che copre una sua lezione che inizia a
+// start (per l'API).
 func (e *Engine) ClosureFor(profileID string, start time.Time) (model.Closure, bool) {
 	var c model.Closure
 	var ok bool
@@ -880,7 +914,7 @@ func (e *Engine) AddItem(ctx context.Context, profileID, classID string, partiti
 		} else if ev.IsInWaitingList {
 			it.State = model.StateWaitingList
 		} else if c, closed := closureIn(st, profileID, it.Start); closed {
-			it.State, it.ClosureID, it.LastMessage = model.StateClosed, c.ID, closedMessage(c)
+			closeItem(&it, c)
 		}
 		it.FireAt = fireAt(it, st.SettingsForProfile(profileID))
 		it.FireTimes = fireTimes(it, st.SettingsForProfile(profileID))
@@ -1097,8 +1131,8 @@ func (e *Engine) attempt(ctx context.Context, id, reason string) {
 	if !ok || it.State == model.StateClosed {
 		return
 	}
-	if c, closed := e.ClosureFor(it.ProfileID, it.Start); closed { // chiusura aggiunta un attimo fa
-		e.setItem(id, func(x *model.Item) { x.State, x.ClosureID, x.LastMessage = model.StateClosed, c.ID, closedMessage(c) })
+	if c, closed := e.ClosureFor(it.ProfileID, it.Start); closed { // chiusura o assenza aggiunta un attimo fa
+		e.setItem(id, func(x *model.Item) { closeItem(x, c) })
 		return
 	}
 	// Una lezione con quota propria (es. Reformer: massimo 3) è soggetta SOLO a quella quota;

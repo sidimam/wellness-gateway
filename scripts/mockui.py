@@ -79,6 +79,50 @@ for d in range(0, 8):
         CLASSES.append({"id": f"g{d}{i}", "partitionDate": int(a.strftime("%Y%m%d")), "name": name, "start": a.isoformat(timespec="seconds"), "end": b.isoformat(timespec="seconds"),
                         "startDate": a.strftime("%Y-%m-%dT%H:%M:%S"), "endDate": b.strftime("%Y-%m-%dT%H:%M:%S"), "numberOfParticipants": taken, "maxParticipants": cap,
                         "availablePlaces": cap - taken, "room": room, "assignedTo": (st["firstName"] + " " + st["lastName"]).strip(), "staffId": sid})
+# Vacanze e sospensioni (0.2.26): un periodo di prova fra 3 e 5 giorni per Daniela e Simone, con una lezione già
+# prenotata (da disdire) e una seguita ogni settimana che resta ferma «In vacanza».
+def day(n): return (now + dt.timedelta(days=n)).strftime("%Y-%m-%d")
+ABS_PROFILES = [{"id": "p1", "label": "Daniela"}, {"id": "p2", "label": "Simone"}]
+ABSENCES = [{"id": "ab1", "profileIds": ["p1", "p2"], "from": day(3), "to": day(5), "kind": "vacation", "note": "Montagna", "createdBy": "admin", "createdAt": iso(-2)}]
+ABS_TITLE = {"vacation": "In vacanza", "suspension": "Abbonamento sospeso"}
+for c in CLASSES:
+    if c["id"] == "g32": c["isParticipant"] = True
+    if c["id"] == "g35": c["tracked"] = {"id": "p1|g35|%d" % c["partitionDate"], "profileId": "p1", "classId": "g35", "partitionDate": c["partitionDate"], "name": c["name"], "start": c["start"], "end": c["end"], "room": c["room"], "trainer": c["assignedTo"], "state": "pending", "recurring": True, "attempts": 0, "lastMessage": ""}
+def absence_for(pid, start):
+    d = start[:10]
+    for a in ABSENCES:
+        if pid in a["profileIds"] and a["from"] <= d <= (a.get("to") or a["from"]): return a
+def tracked_now(t):   # come il motore: la lezione seguita in un periodo di assenza è ferma
+    a = absence_for(t["profileId"], t["start"])
+    if a: return dict(t, state="closed", closureId=a["id"], closureKind=a["kind"], lastMessage=ABS_TITLE[a["kind"]] + (": " + a["note"] if a.get("note") else ""))
+    if t.get("closureKind"): return dict(t, state="pending", closureId="", closureKind="", lastMessage="")
+    return t
+def classes_now():
+    out = []
+    for c in CLASSES:
+        if "closure" not in c:
+            a = absence_for("p1", c["start"])
+            if a: c = dict(c, closure={"id": a["id"], "note": a.get("note", ""), "kind": a["kind"]})
+        if c.get("tracked"): c = dict(c, tracked=tracked_now(c["tracked"]))
+        out.append(c)
+    return out
+def absence_out(a):
+    last = a.get("to") or a["from"]
+    booked = [{"profileId": "p1", "profileLabel": "Daniela", "classId": c["id"], "partitionDate": c["partitionDate"], "name": c["name"], "start": c["start"]}
+              for c in CLASSES if c.get("isParticipant") and "p1" in a["profileIds"] and a["from"] <= c["start"][:10] <= last and c["start"] > iso(0)]
+    affected = sum(1 for c in classes_now() if c.get("tracked", {}).get("closureId") == a["id"])
+    return dict(a, title=ABS_TITLE[a["kind"]], profiles=[x for x in ABS_PROFILES if x["id"] in a["profileIds"]], affected=affected, booked=booked)
+def absence_in(d, old=None):
+    d = d or {}
+    f, t, k = (d.get("from") or "").strip(), (d.get("to") or "").strip(), (d.get("kind") or "vacation")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", f): return None, (400, {"error": "data di inizio non valida (AAAA-MM-GG)"})
+    if t == f: t = ""
+    if t and t < f: return None, (400, {"error": "la data di fine viene prima di quella di inizio"})
+    if (t or f) < day(0): return None, (400, {"error": "il periodo è già passato"})
+    if k not in ABS_TITLE: return None, (400, {"error": "tipo non valido (vacation o suspension)"})
+    ids = sorted(set(d.get("profileIds") or [x["id"] for x in ABS_PROFILES]))
+    return dict(old or {}, profileIds=ids, **{"from": f}, to=t, kind=k, note=(d.get("note") or "").strip()[:120]), None
+
 # Pocket ID simulato: MOCK_PASSWORD=0 = accesso da internet (solo Pocket ID), altrimenti come in casa (password)
 PASSWORD_LOGIN = os.environ.get("MOCK_PASSWORD", "1") != "0"
 BASE = ""
@@ -129,14 +173,34 @@ def route(method, path, query="", body=None):
     if p == "/api/v1/log/summary": return log_summary(query)
     if p.startswith("/api/v1/log"): return LOG
     if p.startswith("/api/v1/items"):
-        return [{"id": "p1|c9|1", "profileId": "p1", "classId": "c9", "partitionDate": 20261105, "name": "Group Reformer", "start": iso(80), "end": iso(81), "state": "pending", "fireAt": iso(10), "fireTimes": [iso(10), iso(12)], "recurring": True, "attempts": 0, "lastMessage": ""},
+        return [tracked_now(x) if x["state"] in ("pending", "closed", "watching") else x for x in [{"id": "p1|c9|1", "profileId": "p1", "classId": "c9", "partitionDate": 20261105, "name": "Group Reformer", "start": iso(80), "end": iso(81), "state": "pending", "fireAt": iso(10), "fireTimes": [iso(10), iso(12)], "recurring": True, "attempts": 0, "lastMessage": ""},
                 CLASSES[2]["tracked"],
-                {"id": "p1|c1|20261031", "profileId": "p1", "classId": "c1", "partitionDate": 20261031, "name": "Group Reformer", "start": iso(-3), "end": iso(-2), "state": "booked", "recurring": True, "attempts": 1, "lastMessage": "Prenotata"}]
-    if p.endswith("/bookings"): return []
+                next(c for c in CLASSES if c["id"] == "g35")["tracked"],
+                {"id": "p1|c1|20261031", "profileId": "p1", "classId": "c1", "partitionDate": 20261031, "name": "Group Reformer", "start": iso(-3), "end": iso(-2), "state": "booked", "recurring": True, "attempts": 1, "lastMessage": "Prenotata"}]]
+    if p.endswith("/bookings"): return [c for c in classes_now() if c.get("isParticipant") and c["start"] > iso(0)]
+    if p.endswith("/unbook") and method == "POST":
+        for c in CLASSES:
+            if c["id"] == (body or {}).get("classId"): c["isParticipant"] = False
+        return {"ok": True}
+    if p == "/api/v1/absences" and method == "POST":
+        a, err = absence_in(body)
+        if err: return err
+        a.update(id="ab%d" % (len(ABSENCES) + 10), createdBy="admin", createdAt=iso(0))
+        ABSENCES.append(a); return 201, absence_out(a)
+    if p.startswith("/api/v1/absences/") and method in ("PUT", "DELETE"):
+        aid = p.rsplit("/", 1)[1]
+        cur = next((a for a in ABSENCES if a["id"] == aid), None)
+        if not cur: return 404, {"error": "periodo non trovato"}
+        if method == "DELETE": ABSENCES.remove(cur); return {"ok": True}
+        a, err = absence_in(body, cur)
+        if err: return err
+        cur.clear(); cur.update(a); return absence_out(cur)
+    if p == "/api/v1/absences":
+        return {"absences": [absence_out(a) for a in sorted(ABSENCES, key=lambda a: a["from"]) if (a.get("to") or a["from"]) >= day(0)], "profiles": ABS_PROFILES}
     if "/classes/" in p and p.endswith("/participants"):
         cid = p.split("/classes/")[1].split("/")[0]
         return {"participants": participants(cid), "observedAt": iso(-1), "liveError": ""}
-    if p.endswith("/classes"): return CLASSES
+    if p.endswith("/classes"): return classes_now()
     if p.startswith("/api/v1/people/members/"):
         mid = p.rsplit("/", 1)[1]
         return {"member": MEMBERS[mid], "attendance": [{"classId": a[0], "partitionDate": a[1], "name": a[2], "start": a[3]} for a in ATT[mid]], "leaderboard": []}

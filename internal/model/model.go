@@ -225,6 +225,9 @@ type Item struct {
 	// PausedUntil: sala chiusa (0.2.25) — tutte le lezioni della sala quel giorno «non disponibili»: niente tentativi
 	// fino a quest'ora (il giorno dopo, all'apertura delle prenotazioni).
 	PausedUntil *time.Time `json:"pausedUntil,omitempty"`
+	// ClosureKind: perché la lezione è ferma (stato closed) quando non è il centro chiuso (0.2.26):
+	// "vacation" (in vacanza) o "suspension" (abbonamento sospeso). Vuoto = chiusura del centro.
+	ClosureKind string `json:"closureKind,omitempty"`
 }
 
 // RuleKey identifica la ricorrenza settimanale (nome|giorno|ora).
@@ -251,6 +254,7 @@ type State struct {
 	UserSettings map[string]Settings `json:"userSettings,omitempty"` // impostazioni personali per utente del gateway (ID utente → impostazioni)
 	Closures     []Closure           `json:"closures,omitempty"`     // giorni di chiusura del centro (0.2.16)
 	HolidayOpen  []string            `json:"holidayOpen,omitempty"`  // festività nazionali in cui il centro è aperto (AAAA-MM-GG)
+	Absences     []Absence           `json:"absences,omitempty"`     // vacanze e abbonamenti sospesi per profilo (0.2.26)
 	Log          []LogLine           `json:"log"`
 }
 
@@ -264,7 +268,7 @@ type Closure struct {
 	EndTime    string    `json:"endTime,omitempty"`    // HH:MM: chiuso fino a quest'ora esclusa (vuoto = fino a fine giornata)
 	Note       string    `json:"note,omitempty"`       // es. «Immacolata Concezione»
 	FacilityID string    `json:"facilityId,omitempty"` // vuoto = tutti i centri
-	Source     string    `json:"source,omitempty"`     // manual | holiday | technogym
+	Source     string    `json:"source,omitempty"`     // manual | holiday | technogym; vacation | suspension per le assenze (0.2.26)
 	CreatedBy  string    `json:"createdBy,omitempty"`
 	CreatedAt  time.Time `json:"createdAt"`
 }
@@ -302,6 +306,97 @@ func (st *State) ClosureAt(facilityID string, local time.Time) (Closure, bool) {
 	for _, c := range st.EffectiveClosures(time.Now(), local.Location()) {
 		if c.Covers(facilityID, local) {
 			return c, true
+		}
+	}
+	return Closure{}, false
+}
+
+// Tipi di assenza (0.2.26).
+const (
+	AbsenceVacation   = "vacation"   // in vacanza
+	AbsenceSuspension = "suspension" // abbonamento sospeso
+)
+
+// IsAbsenceKind dice se k è un tipo di assenza (e non una chiusura del centro).
+func IsAbsenceKind(k string) bool { return k == AbsenceVacation || k == AbsenceSuspension }
+
+// Absence è un periodo in cui uno o più profili non vanno al centro (0.2.26): una vacanza o l'abbonamento
+// sospeso. Il motore tratta le loro lezioni di quei giorni come in un giorno di chiusura (stato closed, niente
+// tentativi); le lezioni già prenotate restano, la disdetta la decide l'utente.
+type Absence struct {
+	ID         string    `json:"id"`
+	ProfileIDs []string  `json:"profileIds"`
+	From       string    `json:"from"`         // primo giorno, YYYY-MM-DD
+	To         string    `json:"to,omitempty"` // ultimo giorno incluso (vuoto = solo From)
+	Kind       string    `json:"kind"`         // vacation | suspension
+	Note       string    `json:"note,omitempty"`
+	CreatedBy  string    `json:"createdBy,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+// LastDay è l'ultimo giorno dell'assenza (YYYY-MM-DD).
+func (a Absence) LastDay() string {
+	if a.To != "" {
+		return a.To
+	}
+	return a.From
+}
+
+// HasProfile dice se l'assenza vale per il profilo.
+func (a Absence) HasProfile(profileID string) bool {
+	for _, id := range a.ProfileIDs {
+		if id == profileID {
+			return true
+		}
+	}
+	return false
+}
+
+// Covers dice se l'assenza copre una lezione del profilo che inizia a local (ora del centro).
+func (a Absence) Covers(profileID string, local time.Time) bool {
+	if !a.HasProfile(profileID) {
+		return false
+	}
+	day := local.Format("2006-01-02")
+	return day >= a.From && day <= a.LastDay()
+}
+
+// Title è il nome dell'assenza: «In vacanza» o «Abbonamento sospeso».
+func (a Absence) Title() string { return AbsenceTitle(a.Kind) }
+
+// AbsenceTitle è il nome di un tipo di assenza.
+func AbsenceTitle(kind string) string {
+	if kind == AbsenceSuspension {
+		return "Abbonamento sospeso"
+	}
+	return "In vacanza"
+}
+
+// AsClosure presenta l'assenza come una chiusura (Source = tipo), così motore e API la trattano allo stesso modo.
+func (a Absence) AsClosure() Closure {
+	return Closure{ID: a.ID, From: a.From, To: a.To, Note: a.Note, Source: a.Kind, CreatedBy: a.CreatedBy, CreatedAt: a.CreatedAt}
+}
+
+// AbsenceClosures: le assenze del profilo presentate come chiusure.
+func (st *State) AbsenceClosures(profileID string) []Closure {
+	var out []Closure
+	for _, a := range st.Absences {
+		if a.HasProfile(profileID) {
+			out = append(out, a.AsClosure())
+		}
+	}
+	return out
+}
+
+// BlockAt restituisce ciò che ferma una lezione del profilo (centro facilityID) che inizia a local: prima le
+// chiusure del centro (festività comprese), poi le assenze del profilo.
+func (st *State) BlockAt(profileID, facilityID string, local time.Time) (Closure, bool) {
+	if c, ok := st.ClosureAt(facilityID, local); ok {
+		return c, true
+	}
+	for _, a := range st.Absences {
+		if a.Covers(profileID, local) {
+			return a.AsClosure(), true
 		}
 	}
 	return Closure{}, false

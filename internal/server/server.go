@@ -231,6 +231,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/closures", auth(s.listClosures))      // chiusure del centro (0.2.16)
 	mux.HandleFunc("POST /api/v1/closures", auth(s.addClosure))       // solo amministratori, anche dall'app
 	mux.HandleFunc("DELETE /api/v1/closures/{id}", auth(s.deleteClosure))
+	mux.HandleFunc("GET /api/v1/absences", auth(s.listAbsences)) // vacanze e abbonamenti sospesi per profilo (0.2.26)
+	mux.HandleFunc("POST /api/v1/absences", auth(s.addAbsence))  // per i profili che l'utente vede
+	mux.HandleFunc("PUT /api/v1/absences/{id}", auth(s.updateAbsence))
+	mux.HandleFunc("DELETE /api/v1/absences/{id}", auth(s.deleteAbsence))
 
 	mux.HandleFunc("GET /api/v1/users", admin(s.listUsers))
 	mux.HandleFunc("POST /api/v1/users", admin(s.addUser))
@@ -1054,6 +1058,20 @@ func (s *Server) deleteProfile(w http.ResponseWriter, r *http.Request, p princip
 			}
 		}
 		st.Items = items
+		abs := st.Absences[:0] // il profilo esce dalle vacanze e sospensioni; quelle rimaste senza profili spariscono
+		for _, a := range st.Absences {
+			ids := []string{}
+			for _, pid := range a.ProfileIDs {
+				if pid != id {
+					ids = append(ids, pid)
+				}
+			}
+			if len(ids) > 0 {
+				a.ProfileIDs = ids
+				abs = append(abs, a)
+			}
+		}
+		st.Absences = abs
 		return nil
 	})
 	s.Store.AddLog("warn", "", "profilo rimosso: "+pr.Label+" da "+p.user.Username)
@@ -1087,6 +1105,7 @@ type classOut struct {
 type closureTag struct {
 	ID   string `json:"id"`
 	Note string `json:"note,omitempty"`
+	Kind string `json:"kind,omitempty"` // vacation | suspension: assenza del profilo (0.2.26); vuoto = centro chiuso
 }
 
 // closureTags restituisce una funzione che, per l'inizio di una lezione del profilo, dà la chiusura che la copre.
@@ -1094,7 +1113,7 @@ func (s *Server) closureTags(profileID string) func(time.Time) *closureTag {
 	var closures []model.Closure
 	fac := ""
 	s.Store.Read(func(st *model.State) {
-		closures = st.EffectiveClosures(time.Now(), mywellness.Rome)
+		closures = append(st.EffectiveClosures(time.Now(), mywellness.Rome), st.AbsenceClosures(profileID)...)
 		for _, p := range st.Profiles {
 			if p.ID == profileID {
 				fac = p.FacilityID
@@ -1105,7 +1124,11 @@ func (s *Server) closureTags(profileID string) func(time.Time) *closureTag {
 		local := start.In(mywellness.Rome)
 		for _, c := range closures {
 			if c.Covers(fac, local) {
-				return &closureTag{ID: c.ID, Note: c.Note}
+				t := &closureTag{ID: c.ID, Note: c.Note}
+				if model.IsAbsenceKind(c.Source) {
+					t.Kind = c.Source
+				}
+				return t
 			}
 		}
 		return nil

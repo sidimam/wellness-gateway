@@ -21,7 +21,11 @@ const ICON = {
   speaker: svg('<path d="M3 10v4h3l6 4V6l-6 4zM16 9a4 4 0 0 1 0 6"/>'),
   pause: svg('<circle cx="12" cy="12" r="9.2"/><path d="M10 9v6M14 9v6"/>'),
   check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  plane: svg('<path d="M10.5 13.5 3 11l1.5-1.5 7.5 1 4-4.5c.8-.8 2.2-.8 3 0s.8 2.2 0 3l-4.5 4 1 7.5L14 22l-2.5-7.5L8 18v2.5L6.5 22 5 18.5 1.5 17 3 15.5h2.5z"/>'),
 };
+// vacanze e abbonamenti sospesi (0.2.26): le lezioni ferme come in un giorno di chiusura, con un altro nome
+const ABS = { vacation: 'In vacanza', suspension: 'Abbonamento sospeso' };
+const ABS_CLS = { vacation: 'c-blue', suspension: 'c-orange' };
 const STATE_ICON = {
   pending: ICON.clock, expired: ICON.clock,
   bursting: svg('<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>'),
@@ -33,7 +37,9 @@ const STATE_ICON = {
   closed: svg('<path d="M5 21V4.5A1.5 1.5 0 0 1 6.5 3h11A1.5 1.5 0 0 1 19 4.5V21M3 21h18M14.5 12h.01"/>'),
 };
 // chip dello stato come nell'app: testo colorato su tinta al 16%
-const stateChip = s => `<span class="badge ${esc(s)}">${STATE_ICON[s] || ''}${STATE[s] || esc(s)}</span>`;
+const stateChip = (s, kind) => s === 'closed' && ABS[kind]
+  ? `<span class="badge closed ${esc(kind)}">${kind === 'vacation' ? ICON.plane : ICON.pause}${i18n.t(ABS[kind])}</span>`
+  : `<span class="badge ${esc(s)}">${STATE_ICON[s] || ''}${STATE[s] || esc(s)}</span>`;
 const minutes = (a, b) => Math.round((new Date(b) - new Date(a)) / 60000);
 const durChip = (a, b) => { const m = minutes(a, b); return m > 0 ? `<span class="ichip">${ICON.clock}${m} min</span>` : ''; };
 const longDay = d => { const s = new Date(d).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -248,9 +254,9 @@ const itemCard = (it, actions) => `<div class="cc sm${['closed', 'expired', 'can
   ${it.room || it.trainer ? `<div class="cline">${[it.trainer, it.room].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
   ${it.state === 'pending' && it.fireAt ? `<div class="cline">Prenoto ${fmtD(it.fireAt)}${(it.fireTimes || []).slice(1).map(t => ` ${i18n.t('e alle')} ${fmtT(t)}`).join('')}</div>` : ''}
   ${it.state === 'watching' && (it.fireTimes || []).length > (it.round || 0) + 1 && new Date(it.fireTimes[(it.round || 0) + 1]) > new Date() ? `<div class="cline">${i18n.t('Nuovo tentativo alle')} ${fmtT(it.fireTimes[(it.round || 0) + 1])}</div>` : ''}
-  ${it.lastMessage ? `<div class="cline${it.state === 'closed' ? ' c-purple' : it.state === 'failed' ? ' c-red' : ''}">${esc(it.lastMessage)}</div>` : ''}
+  ${it.lastMessage ? `<div class="cline${it.state === 'closed' ? ' ' + (ABS_CLS[it.closureKind] || 'c-purple') : it.state === 'failed' ? ' c-red' : ''}">${esc(it.lastMessage)}</div>` : ''}
   ${it.lastCheck && !['booked', 'expired', 'cancelled', 'closed'].includes(it.state) ? `<div class="cline t">Ultimo controllo ${fmtT(it.lastCheck)} · tentativi ${it.attempts}</div>` : ''}
-  <div class="cfoot">${stateChip(it.state)}${durChip(it.start, it.end)}</div>
+  <div class="cfoot">${stateChip(it.state, it.closureKind)}${durChip(it.start, it.end)}</div>
   ${actions.trim() ? `<div class="cacts">${actions}</div>` : ''}</div></div>`;
 
 /* ---------- prenotazioni ---------- */
@@ -306,9 +312,9 @@ async function classes() {
   const card = c => {
     const ended = new Date(c.end) < new Date();
     const bi = c.bookingInfo || {};
-    const [cls, text, tip] = ended ? ['c-mut', i18n.t('conclusa')] : c.closure ? ['c-purple', `${i18n.t('Centro chiuso')}${c.closure.note ? ' · ' + esc(c.closure.note) : ''}`, c.closure.note || ''] : c.isParticipant ? ['c-green', 'Prenotata'] : c.isInWaitingList ? ['c-orange', 'In lista d\'attesa'] : bi.bookingAvailable === false ? ['c-mut', 'Non prenotabile online'] : c.opensOn && new Date(c.opensOn) > new Date() ? ['c-mut', `Apre ${fmtD(c.opensOn)}`] : c.availablePlaces <= 0 ? ['c-orange', 'Piena · lista d\'attesa'] : ['c-green', `${c.availablePlaces} liberi su ${c.maxParticipants}`];
+    const [cls, text, tip] = ended ? ['c-mut', i18n.t('conclusa')] : c.closure ? [ABS_CLS[c.closure.kind] || 'c-purple', `${i18n.t(ABS[c.closure.kind] || 'Centro chiuso')}${c.closure.note ? ' · ' + esc(c.closure.note) : ''}`, c.closure.note || ''] : c.isParticipant ? ['c-green', 'Prenotata'] : c.isInWaitingList ? ['c-orange', 'In lista d\'attesa'] : bi.bookingAvailable === false ? ['c-mut', 'Non prenotabile online'] : c.opensOn && new Date(c.opensOn) > new Date() ? ['c-mut', `Apre ${fmtD(c.opensOn)}`] : c.availablePlaces <= 0 ? ['c-orange', 'Piena · lista d\'attesa'] : ['c-green', `${c.availablePlaces} liberi su ${c.maxParticipants}`];
     const who = `<button class="small" data-who="${c.id}|${c.partitionDate}" title="Chi partecipa">${ICON.people}${c.numberOfParticipants || 0}</button>`;
-    const acts = ended ? '' : c.tracked ? (c.tracked.state === 'closed' && c.closure ? '' : stateChip(c.tracked.state)) : `<button class="small" data-addr="${c.id}|${c.partitionDate}">Ogni settimana</button>${c.closure ? '' : `<button class="cta" data-add="${c.id}|${c.partitionDate}">Prenota</button>`}`;
+    const acts = ended ? '' : c.tracked ? (c.tracked.state === 'closed' && c.closure ? '' : stateChip(c.tracked.state, c.tracked.closureKind)) : `<button class="small" data-addr="${c.id}|${c.partitionDate}">Ogni settimana</button>${c.closure ? '' : `<button class="cta" data-add="${c.id}|${c.partitionDate}">Prenota</button>`}`;
     return `<div class="cc${ended ? ' ended dim' : ''}" data-open="${c.id}|${c.partitionDate}" title="${i18n.t('Chi partecipa')}">${classImg(c.pictureUrl, c.start)}<div class="cbody">
       <div class="cname">${esc(c.name)}</div>
       <div class="cstat ${cls}"${tip ? ` title="${esc(tip)}"` : ''}>${text}</div>
@@ -606,6 +612,7 @@ async function settings(scope) {
       : `<p><span class="badge">Non collegato</span> Da internet si entra solo con Pocket ID: collegalo una volta qui. Ti chiederà la passkey e poi tornerai su questa pagina.</p>
          <div id="pidmsg"></div><p style="margin-bottom:0"><button type="button" class="primary" id="pidlink">Collega Pocket ID</button></p>`, { extra: me.oidcLinked ? '' : '<span class="badge failed">da fare</span>' }) : ''}
     ${me.user.isAdmin ? fold('security', '🛡️ <span>Livello di sicurezza</span>','<p class="mut">Calcolo in corso…</p>', { bodyId: 'seccard', extra: '<span class="badge" id="secbadge" hidden></span>' }) : ''}
+    ${fold('absences', 'Vacanze e sospensioni', '<p class="mut">Caricamento…</p>', { bodyId: 'abscard', extra: '<span class="badge" id="absbadge" hidden></span>' })}
     ${fold('closures', 'Chiusure del centro', '<p class="mut">Caricamento…</p>', { bodyId: 'closecard' })}
     ${fold('engine', 'Motore e regole di prenotazione', `
     <p class="mut">${me.user.isAdmin ? `<label>Stai modificando</label><select id="scope"><option value="mine" ${scope === 'mine' ? 'selected' : ''}>Le mie impostazioni</option><option value="default" ${scope === 'default' ? 'selected' : ''}>Le impostazioni predefinite (per chi non ha le sue)</option></select>` : ''}
@@ -635,6 +642,7 @@ async function settings(scope) {
     try { await api('/me/oidc', { method: 'DELETE' }); render(); } catch (e) { msg($('#pidmsg'), e.message); }
   };
   if (flash && $('#pidmsg')) { msg($('#pidmsg'), flash.text, flash.ok); const d = main.querySelector('[data-fold="pocketid"]'); if (d) d.open = true; flash = null; }
+  absencesCard($('#abscard'), $('#absbadge'));
   closuresCard($('#closecard'));
   let rules = s.openRules.slice();
   if (!ro && rules.length === 1) rules.unshift({ pattern: '', daysBefore: 3, hour: 5, minute: 0 });   // riga d'esempio da completare
@@ -730,6 +738,62 @@ async function closuresCard(el) {
   if ($('#cl-add')) $('#cl-add').onclick = async () => {
     try { await api('/closures', { method: 'POST', body: { from: $('#cl-f').value, to: $('#cl-t').value, startTime: $('#cl-s').value, endTime: $('#cl-e').value, note: $('#cl-n').value } }); closuresCard(el); }
     catch (e) { msg($('#cl-m'), e.message); }
+  };
+}
+
+/* ---------- vacanze e abbonamenti sospesi (0.2.26): niente prenotazioni per quei profili in quei giorni ---------- */
+async function absencesCard(el, badge, editing) {
+  if (!el) return;
+  let r;
+  try { r = await api('/absences'); } catch (e) { el.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; return; }
+  const today = new Date(); const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const now = r.absences.filter(a => a.from <= iso(today));
+  if (badge) { badge.hidden = !r.absences.length; badge.className = 'badge ' + (now.length ? 'watching' : ''); badge.textContent = now.length ? i18n.t(now[0].title) : `${r.absences.length} ${i18n.t('in programma')}`; }
+  const days = a => Math.round((new Date((a.to || a.from) + 'T12:00:00') - new Date(a.from + 'T12:00:00')) / 864e5) + 1;
+  const when = a => `${fmtDayL(a.from)}${a.to && a.to !== a.from ? ' → ' + fmtDayL(a.to) : ''} · ${days(a)} ${i18n.t(days(a) === 1 ? 'giorno' : 'giorni')}`;
+  const tile = a => { const d = new Date(a.from + 'T12:00:00'); return `<div class="dtile ${a.kind === 'suspension' ? 'sus' : 'vac'}" aria-hidden="true"><span class="m">${d.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '')}</span><span class="d">${d.getDate()}</span></div>`; };
+  const many = r.profiles.length > 1;
+  const row = a => `<div class="clo">${tile(a)}<div class="cbody"><div class="ctitle">${i18n.t(a.title)}${a.note ? ' · ' + esc(a.note) : ''}</div>
+    <div class="cline">${when(a)}</div>
+    <div class="cfoot">${a.kind === 'suspension' ? `<span class="ichip">${ICON.pause}<span class="cap">${i18n.t('abbonamento sospeso')}</span></span>` : `<span class="ichip">${ICON.plane}<span class="cap">${i18n.t('vacanza')}</span></span>`}
+      ${many || a.profiles.length > 1 ? a.profiles.map(p => `<span class="ichip">${ICON.people}${esc(p.label)}</span>`).join('') : ''}
+      ${a.affected ? `<span class="ichip">${ICON.pause}${a.affected} ${i18n.t(a.affected === 1 ? 'lezione ferma' : 'lezioni ferme')}</span>` : ''}
+      <span class="row" style="gap:6px;margin-left:auto"><button class="small" data-aedit="${esc(a.id)}">${i18n.t('Modifica')}</button><button class="danger" data-adel="${esc(a.id)}">${i18n.t('Elimina')}</button></span></div>
+    ${a.booked && a.booked.length ? `<div class="msg warn" style="margin:10px 0 0">${i18n.t('Già prenotate in questo periodo: il gateway non le disdice da solo.')}
+      ${a.booked.map(b => `<div class="row" style="gap:8px;margin-top:6px"><span style="flex:1">${many ? `<b>${esc(b.profileLabel)}</b> · ` : ''}${esc(b.name)} · ${fmtD(b.start)}</span><button class="small danger" data-unbook="${esc(b.profileId)}|${esc(b.classId)}|${b.partitionDate}">${i18n.t('Disdici')}</button></div>`).join('')}</div>` : ''}
+    </div></div>`;
+  const ed = editing ? r.absences.find(a => a.id === editing) : null;
+  const checked = id => ed ? ed.profileIds.includes(id) : true;
+  el.innerHTML = `<p class="mut" style="margin-top:0">${i18n.t('Quando sei in vacanza o hai sospeso l\'abbonamento il gateway non prenota le lezioni di quei profili: restano ferme e ripartono da sole quando il periodo finisce o lo togli. Le lezioni già prenotate restano: disdicile qui se non ci vai.')}</p>
+    <div class="cards">${r.absences.length ? r.absences.map(row).join('') : `<p class="mut">${i18n.t('Nessun periodo in programma.')}</p>`}</div>
+    <div class="card" style="margin-top:16px" id="ab-form"><h2>${i18n.t(ed ? 'Modifica periodo' : 'Aggiungi periodo')}</h2><div class="grid">
+      <div><label>${i18n.t('Dal')}</label><input id="ab-f" type="date" min="${iso(today)}" value="${ed ? ed.from : iso(today)}"></div>
+      <div><label>${i18n.t('Al (vuoto = un giorno)')}</label><input id="ab-t" type="date" min="${iso(today)}" value="${ed ? (ed.to || '') : ''}"></div>
+      <div><label>${i18n.t('Tipo')}</label><select id="ab-k"><option value="vacation">${i18n.t('In vacanza')}</option><option value="suspension" ${ed && ed.kind === 'suspension' ? 'selected' : ''}>${i18n.t('Abbonamento sospeso')}</option></select></div>
+      <div><label>${i18n.t('Nota')}</label><input id="ab-n" maxlength="120" value="${ed ? esc(ed.note || '') : ''}" placeholder="${i18n.t('es. Vacanze di Natale')}"></div>
+      ${many ? `<div style="grid-column:1/-1"><label>${i18n.t('Per chi')}</label><div class="row" style="gap:14px">${r.profiles.map(p => `<label style="display:inline-flex;gap:6px;align-items:center;margin:0;font-weight:500"><input type="checkbox" data-abp="${esc(p.id)}" ${checked(p.id) ? 'checked' : ''} style="width:auto">${esc(p.label)}</label>`).join('')}</div></div>` : ''}
+    </div><div id="ab-m"></div><p style="margin-bottom:0"><button class="primary" id="ab-save">${i18n.t(ed ? 'Salva modifiche' : 'Aggiungi periodo')}</button>${ed ? ` <button class="small" id="ab-cancel">${i18n.t('Annulla')}</button>` : ''}</p></div>`;
+  el.querySelectorAll('[data-adel]').forEach(b => b.onclick = async () => {
+    if (!confirm(i18n.t('Togliere questo periodo? Le lezioni ferme tornano in prenotazione.'))) return;
+    try { await api('/absences/' + encodeURIComponent(b.dataset.adel), { method: 'DELETE' }); absencesCard(el, badge); } catch (e) { alert(e.message); }
+  });
+  el.querySelectorAll('[data-aedit]').forEach(b => b.onclick = async () => { await absencesCard(el, badge, b.dataset.aedit); $('#ab-form').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  el.querySelectorAll('[data-unbook]').forEach(b => b.onclick = async () => {
+    const [pid, classId, pd] = b.dataset.unbook.split('|');
+    if (!confirm(i18n.t('Disdire questa lezione su mywellness?'))) return;
+    b.disabled = true;
+    try { await api(`/profiles/${encodeURIComponent(pid)}/unbook`, { method: 'POST', body: { classId, partitionDate: +pd } }); absencesCard(el, badge, editing); } catch (e) { b.disabled = false; alert(e.message); }
+  });
+  if ($('#ab-cancel')) $('#ab-cancel').onclick = () => absencesCard(el, badge);
+  $('#ab-save').onclick = async () => {
+    const body = { from: $('#ab-f').value, to: $('#ab-t').value, kind: $('#ab-k').value, note: $('#ab-n').value,
+      profileIds: [...el.querySelectorAll('[data-abp]')].filter(c => c.checked).map(c => c.dataset.abp) };
+    if (many && !body.profileIds.length) { msg($('#ab-m'), i18n.t('Scegli almeno un profilo.')); return; }
+    try {
+      const a = await api('/absences' + (ed ? '/' + encodeURIComponent(ed.id) : ''), { method: ed ? 'PUT' : 'POST', body });
+      await absencesCard(el, badge);
+      if (a.booked && a.booked.length) alert(i18n.t('Attenzione: in questo periodo ci sono lezioni già prenotate. Il gateway non le disdice da solo: trovi il pulsante Disdici sotto il periodo.'));
+    } catch (e) { msg($('#ab-m'), e.message); }
   };
 }
 
