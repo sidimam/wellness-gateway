@@ -115,3 +115,40 @@ func TestHexKey(t *testing.T) {
 		t.Fatal("chiave hex non valida accettata")
 	}
 }
+
+// 0.2.29: i dispositivi della web UI di prima prendono il campo Web dal nome; «Web UI (Pocket ID)» torna senza
+// SelfOnly (la migrazione v0.1.12 glielo metteva a ogni avvio); i dispositivi dell'app restano SelfOnly.
+func TestMigrationWebDevices(t *testing.T) {
+	t.Setenv("WG_SECRET_KEY", "")
+	dir := t.TempDir()
+	s0, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = s0.Update(func(st *model.State) error {
+		st.Devices = []model.Device{
+			{Token: HashToken(NewToken()), UserID: "u1", Name: "Web UI"},
+			{Token: HashToken(NewToken()), UserID: "u1", Name: "Web UI (Pocket ID)", SelfOnly: true},
+			{Token: HashToken(NewToken()), UserID: "u1", Name: "iPhone", SelfOnly: true},
+			{Token: HashToken(NewToken()), UserID: "u1", Name: "iPad"},
+		}
+		return nil
+	})
+	s1, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]bool{ // nome → {Web, SelfOnly}
+		"Web UI": {true, false}, "Web UI (Pocket ID)": {true, false}, "iPhone": {false, true}, "iPad": {false, true},
+	}
+	s1.Read(func(st *model.State) {
+		if len(st.Devices) != len(want) {
+			t.Fatalf("dispositivi: %d", len(st.Devices))
+		}
+		for _, d := range st.Devices {
+			if w := want[d.Name]; d.Web != w[0] || d.SelfOnly != w[1] {
+				t.Errorf("%s: Web=%v SelfOnly=%v, voluto %v %v", d.Name, d.Web, d.SelfOnly, w[0], w[1])
+			}
+		}
+	})
+}

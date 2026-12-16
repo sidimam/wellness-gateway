@@ -77,10 +77,21 @@ func Open(dir string) (*Store, error) {
 	if len(s.state.Settings.OpenRules) == 0 {
 		s.state.Settings = model.DefaultSettings()
 	}
-	// migrazione v0.1.12: i dispositivi dell'app vedono solo il proprio profilo
+	// migrazione 0.2.29: le sessioni della web UI hanno il campo Web (scadono dopo 12 ore senza uso). Prima si
+	// riconoscevano solo dal nome, e la migrazione v0.1.12 qui sotto, che cercava il nome esatto «Web UI», a ogni
+	// avvio rendeva SelfOnly anche «Web UI (Pocket ID)»: l'amministratore entrato con Pocket ID vedeva solo il
+	// proprio profilo dopo un riavvio del container.
 	changed := false
 	for i := range s.state.Devices {
-		if s.state.Devices[i].Name != "Web UI" && !s.state.Devices[i].SelfOnly {
+		d := &s.state.Devices[i]
+		if !d.Web && strings.HasPrefix(d.Name, "Web UI") {
+			d.Web, d.SelfOnly = true, false
+			changed = true
+		}
+	}
+	// migrazione v0.1.12: i dispositivi dell'app vedono solo il proprio profilo
+	for i := range s.state.Devices {
+		if !s.state.Devices[i].Web && !s.state.Devices[i].SelfOnly {
 			s.state.Devices[i].SelfOnly = true
 			changed = true
 		}

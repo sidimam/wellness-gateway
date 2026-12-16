@@ -94,6 +94,12 @@ type Facts struct {
 	ProxyIgnoredPeer  string    // ultimo indirizzo non fidato che ha mandato header del proxy
 	ProxyIgnored      int       // quante volte
 
+	// Sessioni della web UI (0.2.29)
+	WebIdle      time.Duration // dopo quanto scade una sessione web non usata; 0 = non scade
+	WebIdleWorks bool          // prova: una sessione web ferma da più di WebIdle non vale, una dell'app sì
+	WebOpen      int           // sessioni web valide adesso
+	WebStale     int           // sessioni web scadute ancora nello stato (la pulizia oraria le toglie)
+
 	Headers  struct{ Frame, NoSniff, CSP bool }
 	Timeouts struct{ Read, Write, Idle time.Duration }
 
@@ -142,8 +148,11 @@ func c(area, id, title, state string, weight int, detail, remedy string) Check {
 	return Check{Area: area, ID: id, Title: title, State: state, Weight: weight, Detail: detail, Remedy: remedy}
 }
 
-// dur: «30 s», «2 min».
+// dur: «30 s», «2 min», «12 ore».
 func dur(d time.Duration) string {
+	if d >= time.Hour && d%time.Hour == 0 {
+		return fmt.Sprintf("%d %s", int(d/time.Hour), pick(d == time.Hour, "ora", "ore"))
+	}
 	if d >= time.Minute && d%time.Minute == 0 {
 		return fmt.Sprintf("%d min", int(d/time.Minute))
 	}
@@ -194,6 +203,24 @@ func gateway(f Facts) []Check {
 			det += " Il blocco per nome utente non funziona."
 		}
 		out = append(out, c(A, "blocco", "Blocco dei tentativi di accesso", st, 3, det, rem))
+	}
+
+	// Sessioni della web UI (0.2.29): prima non scadevano mai sul server.
+	{
+		st, det, rem := OK, "", ""
+		switch {
+		case f.WebIdle <= 0 || !f.WebIdleWorks:
+			st = Warn
+			det = "Le sessioni della web UI non scadono: un token copiato mentre la scheda è aperta vale finché qualcuno non preme «Esci»."
+			rem = "Aggiorna il gateway alla 0.2.29 o successiva."
+		case f.WebStale > 0:
+			st = Warn
+			det = fmt.Sprintf("Le sessioni scadono dopo %s senza uso, ma %d %s ancora nello stato.", dur(f.WebIdle), f.WebStale, pick(f.WebStale == 1, "sessione scaduta è", "sessioni scadute sono"))
+			rem = "La pulizia passa ogni ora; se restano, riavvia il container."
+		default:
+			det = fmt.Sprintf("La web UI chiede di nuovo l'accesso dopo %s senza uso (gli aggiornamenti automatici della pagina non contano); le sessioni scadute si tolgono da sole ogni ora. Le app restano collegate per le notifiche. Sessioni web aperte: %d.", dur(f.WebIdle), f.WebOpen)
+		}
+		out = append(out, c(A, "sessioni", "Sessioni della web UI", st, 2, det, rem))
 	}
 
 	hok := f.Headers.Frame && f.Headers.NoSniff && f.Headers.CSP

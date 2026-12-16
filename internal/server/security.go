@@ -61,6 +61,18 @@ func (s *Server) postureFacts(r *http.Request) posture.Facts {
 		fail(m, "prova", userFailLimit, now)
 	}
 	f.UserLockWorks = locked(m, "prova", now)
+	// Sessioni della web UI: prova sulla regola vera, senza toccare lo stato.
+	f.WebIdle = WebIdle
+	f.WebIdleWorks = webExpired(model.Device{Web: true, LastSeen: now.Add(-WebIdle - time.Minute)}, now) &&
+		!webExpired(model.Device{Web: true, LastSeen: now.Add(-time.Minute)}, now) &&
+		!webExpired(model.Device{SelfOnly: true, LastSeen: now.AddDate(-1, 0, 0)}, now)
+	for _, d := range devices {
+		if webExpired(d, now) {
+			f.WebStale++
+		} else if d.Web {
+			f.WebOpen++
+		}
+	}
 	s.mu.Lock()
 	f.ProxyTrustedPeer, f.ProxyTrustedAt = s.proxy.trustedPeer, s.proxy.trustedAt
 	f.ProxyIgnoredPeer, f.ProxyIgnored = s.proxy.ignoredPeer, s.proxy.ignored
@@ -107,7 +119,7 @@ func (s *Server) postureFacts(r *http.Request) posture.Facts {
 
 	posture.ReadSystem(&f)
 	for _, d := range devices {
-		f.Devices = append(f.Devices, posture.Device{Name: d.Name, User: users[d.UserID], App: d.SelfOnly, LastSeen: d.LastSeen, Build: d.AppBuild})
+		f.Devices = append(f.Devices, posture.Device{Name: d.Name, User: users[d.UserID], App: d.SelfOnly && !d.Web, LastSeen: d.LastSeen, Build: d.AppBuild})
 	}
 	return f
 }

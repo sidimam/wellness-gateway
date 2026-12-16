@@ -30,6 +30,7 @@ type Device struct {
 	CreatedAt time.Time `json:"createdAt"`
 	LastSeen  time.Time `json:"lastSeen"`
 	AppBuild  int       `json:"appBuild,omitempty"` // build dell'app iOS letta dallo User-Agent (0.2.14)
+	Web       bool      `json:"web,omitempty"`      // sessione della web UI: scade dopo 12 ore senza uso (0.2.29)
 }
 
 // Profile è un account Technogym mywellness gestito dal gateway.

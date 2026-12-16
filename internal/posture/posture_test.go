@@ -1,13 +1,14 @@
 package posture
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
 
 func good() Facts {
 	nnp := true
-	return Facts{Version: "test", Users: 2, TrustProxy: true, UserLockWorks: true,
+	return Facts{Version: "test", Users: 2, TrustProxy: true, UserLockWorks: true, WebIdle: 12 * time.Hour, WebIdleWorks: true,
 		Headers:   struct{ Frame, NoSniff, CSP bool }{true, true, true},
 		Timeouts:  struct{ Read, Write, Idle time.Duration }{time.Second, time.Second, time.Second},
 		KeySource: "env", KeyEnvLen: 48, TokensHashed: true, Files: []File{{Name: "state.json", Mode: 0o600, Exists: true}},
@@ -128,5 +129,39 @@ func TestKeyCheck(t *testing.T) {
 		if got := st(f); got != x.want {
 			t.Errorf("%s/%d/file=%v: %s, atteso %s", x.src, x.n, x.file, got, x.want)
 		}
+	}
+}
+
+// 0.2.29: «Sessioni della web UI» è a posto solo se le sessioni scadono e non ne restano di scadute nello stato.
+func TestWebSessionsCheck(t *testing.T) {
+	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+	state := func(f Facts) (string, string) {
+		for _, c := range Evaluate(f, now).Checks {
+			if c.ID == "sessioni" {
+				return c.State, c.Detail
+			}
+		}
+		t.Fatal("controllo «sessioni» mancante")
+		return "", ""
+	}
+	f := good()
+	f.WebOpen = 2
+	if st, det := state(f); st != OK || !strings.Contains(det, "12 ore") {
+		t.Fatalf("a posto: %s %q", st, det)
+	}
+	f = good()
+	f.WebIdle = 0
+	if st, _ := state(f); st != Warn {
+		t.Fatalf("sessioni che non scadono: %s", st)
+	}
+	f = good()
+	f.WebIdleWorks = false
+	if st, _ := state(f); st != Warn {
+		t.Fatalf("prova fallita: %s", st)
+	}
+	f = good()
+	f.WebStale = 3
+	if st, det := state(f); st != Warn || !strings.Contains(det, "3 sessioni scadute") {
+		t.Fatalf("sessioni scadute nello stato: %s %q", st, det)
 	}
 }

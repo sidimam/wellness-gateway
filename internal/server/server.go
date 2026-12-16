@@ -428,12 +428,25 @@ func (s *Server) authenticate(r *http.Request) (principal, bool) {
 			}
 		}
 	})
+	if !found {
+		return principal{}, false
+	}
+	now := time.Now()
+	if webExpired(p.device, now) {
+		s.dropDevice(tok) // sessione web ferma da più di WebIdle (0.2.29): si rientra con l'accesso
+		return principal{}, false
+	}
+	// Le richieste automatiche della web UI (aggiornamento ogni 20 s, campanella) arrivano con X-WG-Auto: 1 e non
+	// contano come uso: una scheda lasciata aperta scade comunque dopo WebIdle.
+	seen := now.Sub(p.device.LastSeen) > time.Minute && !(p.device.Web && r.Header.Get("X-WG-Auto") == "1")
 	build := appBuild(r.UserAgent())
-	if found && (time.Since(p.device.LastSeen) > time.Minute || (build > 0 && build != p.device.AppBuild)) {
+	if seen || (build > 0 && build != p.device.AppBuild) {
 		_ = s.Store.Update(func(st *model.State) error {
 			for i := range st.Devices {
 				if st.Devices[i].Token == tok {
-					st.Devices[i].LastSeen = time.Now()
+					if seen {
+						st.Devices[i].LastSeen = now
+					}
 					if build > 0 {
 						st.Devices[i].AppBuild = build
 					}
@@ -442,7 +455,82 @@ func (s *Server) authenticate(r *http.Request) (principal, bool) {
 			return nil
 		})
 	}
-	return p, found
+	return p, true
+}
+
+// WebIdle (0.2.29, 16/12/2026): una sessione della web UI non usata da più di così non vale più. Prima non scadeva
+// mai: il browser perdeva il token chiudendo la scheda, ma sul server restava valido finché qualcuno non premeva
+// «Esci» (35 sessioni rimaste, 12 ferme da più di 60 giorni). Le app iPhone, iPad e Watch restano collegate: devono
+// ricevere le notifiche.
+const WebIdle = 12 * time.Hour
+
+// webExpired: sessione della web UI ferma da più di WebIdle.
+func webExpired(d model.Device, now time.Time) bool {
+	return d.Web && now.Sub(d.LastSeen) > WebIdle
+}
+
+// dropDevice toglie il dispositivo con questa impronta di token.
+func (s *Server) dropDevice(hash string) {
+	_ = s.Store.Update(func(st *model.State) error {
+		kept := st.Devices[:0]
+		for _, d := range st.Devices {
+			if d.Token != hash {
+				kept = append(kept, d)
+			}
+		}
+		st.Devices = kept
+		return nil
+	})
+}
+
+// PruneWebSessions toglie dallo stato le sessioni web scadute e dice quante.
+func (s *Server) PruneWebSessions(now time.Time) int {
+	n := 0
+	s.Store.Read(func(st *model.State) {
+		for _, d := range st.Devices {
+			if webExpired(d, now) {
+				n++
+			}
+		}
+	})
+	if n == 0 {
+		return 0
+	}
+	n = 0
+	_ = s.Store.Update(func(st *model.State) error {
+		kept := st.Devices[:0]
+		for _, d := range st.Devices {
+			if webExpired(d, now) {
+				n++
+				continue
+			}
+			kept = append(kept, d)
+		}
+		st.Devices = kept
+		return nil
+	})
+	return n
+}
+
+// RunSessionCleanup toglie le sessioni web scadute all'avvio e poi ogni ora (quelle scadute non entrano comunque:
+// la pulizia tiene in ordine lo stato e l'elenco dei dispositivi).
+func (s *Server) RunSessionCleanup(ctx context.Context) {
+	clean := func() {
+		if n := s.PruneWebSessions(time.Now()); n > 0 {
+			log.Printf("sessioni della web UI scadute (più di %d ore senza uso) tolte: %d", int(WebIdle.Hours()), n)
+		}
+	}
+	clean()
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			clean()
+		}
+	}
 }
 
 func publicUser(u model.User) map[string]any {
@@ -508,7 +596,8 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 func (s *Server) issueDevice(userID, name string, selfOnly bool) string {
 	tok := store.NewToken()
 	_ = s.Store.Update(func(st *model.State) error {
-		st.Devices = append(st.Devices, model.Device{Token: store.HashToken(tok), UserID: userID, Name: name, SelfOnly: selfOnly, CreatedAt: time.Now(), LastSeen: time.Now()})
+		// Web: ogni accesso senza SelfOnly viene dalla web UI (l'app manda sempre SelfOnly); scade dopo WebIdle.
+		st.Devices = append(st.Devices, model.Device{Token: store.HashToken(tok), UserID: userID, Name: name, SelfOnly: selfOnly, Web: !selfOnly, CreatedAt: time.Now(), LastSeen: time.Now()})
 		return nil
 	})
 	return tok
@@ -588,16 +677,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request, p principal) {
-	_ = s.Store.Update(func(st *model.State) error {
-		kept := st.Devices[:0]
-		for _, d := range st.Devices {
-			if d.Token != p.device.Token {
-				kept = append(kept, d)
-			}
-		}
-		st.Devices = kept
-		return nil
-	})
+	s.dropDevice(p.device.Token)
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 

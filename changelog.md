@@ -5,6 +5,37 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-16
+- **Le sessioni della web UI scadono dopo 12 ore senza uso.** Simone: «la sessione di wellness booking web non scade
+  mai?», poi «Sì, fallo» alla proposta. Prima il token di una sessione web non scadeva mai sul gateway: il browser lo
+  perdeva chiudendo la scheda (`sessionStorage`), ma sul server restava valido finché qualcuno non premeva «Esci»; nello
+  stato di produzione c'erano 35 sessioni «Web UI», 12 ferme da più di 60 giorni. Ora:
+  - `model.Device` ha il campo `web` (`omitempty`); `issueDevice` lo mette a ogni accesso senza `selfOnly` (primo
+    avvio, web UI, Pocket ID con `client=web`). L'app manda sempre `selfOnly` e `client=app`, quindi resta fuori.
+  - `authenticate`: una sessione web ferma da più di `WebIdle` (12 ore) risponde 401 e viene tolta. Le richieste con
+    `X-WG-Auto: 1` non aggiornano l'ultimo accesso delle sessioni web.
+  - `RunSessionCleanup` (avviata da `main.go`) toglie le sessioni web scadute all'avvio e poi ogni ora, con una riga nel
+    log del container.
+  - Web UI (`app.js`): conta come uso solo tocco, clic, tasti e rotella; dopo 2 minuti senza niente le richieste partono
+    con `X-WG-Auto: 1`, così una scheda lasciata aperta con l'aggiornamento automatico scade comunque. Al 401 la pagina
+    di accesso mostra «Sessione scaduta: entra di nuovo.» (tradotta in `i18n.js`).
+  - **Correzione:** la migrazione v0.1.12 dello store, a ogni avvio, rendeva `selfOnly` ogni dispositivo che non si
+    chiamasse esattamente «Web UI», compreso «Web UI (Pocket ID)»: chi entrava dalla web UI con Pocket ID perdeva la
+    vista da amministratore dopo un riavvio. Ora i dispositivi «Web UI…» prendono `web` e tornano senza `selfOnly`.
+  - Pagina Sicurezza: nuova voce «Sessioni della web UI» (peso 2), con prova sulla regola vera e avviso se restano
+    sessioni scadute nello stato; `dur()` scrive anche le ore («12 ore»). Le sessioni web non contano più come app.
+  - Wiki: Security, API-Reference, Web-UI, Architecture e Changelog (v0.2.29).
+  File: `internal/model/model.go`, `internal/store/store.go`, `internal/server/server.go`, `internal/server/security.go`,
+  `internal/posture/posture.go`, `cmd/wellness-gateway/main.go`, `internal/server/static/app.js`,
+  `internal/server/static/i18n.js`, test in `internal/server/sessions_test.go`, `internal/store/migrate_test.go`,
+  `internal/posture/posture_test.go`, pagine `wiki/`.
+  Prove: `gofmt` pulito, `go vet` e `go test ./...` verdi (anche con `-count=1`), `node --check` su `app.js` e
+  `i18n.js`. Nuovi test: sessione web scaduta → 401 e tolta, app ferma da un anno → 200; richieste automatiche che non
+  allungano la sessione; login web e app marcati bene; pulizia; migrazione dei dispositivi vecchi (anche «Web UI (Pocket
+  ID)» con `selfOnly`); voce della pagina Sicurezza. Immagine costruita in locale con Docker Desktop e avviata con le
+  opzioni del template su una cartella dati vuota (porta 18585): all'avvio ha tolto la sessione portata a 13 ore fa e
+  tenuto quella a 11 ore; una richiesta automatica non ha cambiato l'ultimo accesso, un clic vero su «Lezioni» sì; con
+  la sessione a 13 ore, il clic successivo ha riportato alla pagina di accesso con «Sessione scaduta: entra di nuovo.».
+  Container, immagine e cartella di prova tolti.
 - **0.2.28 in produzione su Unraid** (rilascio nel commit `e11f8c9`, tag `v0.2.28`, CI `49786416002` verde; questa voce
   nel commit successivo). Immagine `ghcr.io/sidimam/wellness-gateway:0.2.28` con etichetta di revisione `e11f8c9`. Prima
   del deploy: backup `state.json.bak-0.2.27-202612161234` e template `.bak-0.2.27-202612161234`; tolti i backup 0.2.25

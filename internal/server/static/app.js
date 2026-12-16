@@ -57,10 +57,19 @@ window.addEventListener('scroll', onScroll, { passive: true });
 window.addEventListener('resize', onScroll);
 const VIEW_TITLE = { dashboard: 'Prenotazioni', classes: 'Lezioni', people: 'Persone', profiles: 'Profili', settings: 'Impostazioni', log: 'Registro attività' };
 
+/* Sessioni (0.2.29): sul server una sessione della web UI scade dopo 12 ore senza uso. Conta come uso solo quello che
+   fa la persona (tocco, clic, tasti, rotella): se da 2 minuti non c'è stato niente, le richieste partono con X-WG-Auto
+   e non allungano la sessione, così una scheda lasciata aperta con l'aggiornamento automatico scade comunque. */
+let lastInput = Date.now();
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true }));
 async function api(path, opts = {}) {
-  const r = await fetch('/api/v1' + path, { ...opts, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const auto = Date.now() - lastInput > 120000 ? { 'X-WG-Auto': '1' } : {};
+  const r = await fetch('/api/v1' + path, { ...opts, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...auto, ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401 && path !== '/auth/login') { token = ''; sessionStorage.removeItem('wg.token'); render(); throw new Error('Sessione scaduta'); }
+  if (r.status === 401 && path !== '/auth/login') {
+    if (token) flash = { text: i18n.t('Sessione scaduta: entra di nuovo.') };
+    token = ''; sessionStorage.removeItem('wg.token'); render(); throw new Error('Sessione scaduta');
+  }
   if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
   return data;
 }

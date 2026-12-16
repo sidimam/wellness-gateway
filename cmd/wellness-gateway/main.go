@@ -147,6 +147,7 @@ func main() {
 	go eng.Run(ctx)
 	go eng.RunPeople(ctx)
 	go eng.RunTelegramSummary(ctx)
+	go srv.RunSessionCleanup(ctx) // sessioni della web UI scadute dopo 12 ore senza uso (0.2.29)
 
 	// Timeout completi (0.2.14): prima c'era solo ReadHeaderTimeout. Write a 120 s perché una richiesta può fare più
 	// chiamate a mywellness da 15 s (login, lezioni, nomi dei soci).

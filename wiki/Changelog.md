@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.29 (2026-12-16)
+No change to the booking engine.
+- **Web UI sessions expire after 12 hours without use.** Until now a web session never expired on the gateway: the browser forgot the token when the tab closed, but the token stayed valid until someone pressed *Esci* (35 web tokens had piled up, 12 unused for more than 60 days). Now a web token unused for 12 hours is rejected (401) and removed; an hourly cleanup removes the expired ones, all the old ones at the first start. The web UI's automatic refreshes carry `X-WG-Auto: 1` after 2 minutes without input and do not extend the session, so a tab left open expires too; the next click shows *Sessione scaduta: entra di nuovo.* The iPhone, iPad and Watch app are not affected. Devices carry a new `web` flag (`GET /me`).
+- **Fix: Pocket ID web sessions** lost the admin view after every container restart (a v0.1.12 migration marked every device not named exactly *Web UI* as an app device). They are web sessions again.
+- **Security page**: new check *Sessioni della web UI*.
+
 ## v0.2.28 (2026-12-16)
 No change to the booking engine or the API.
 - **Web UI status bell easier to see**: larger icon (21 px), a white outline with a thin shadow, and darker green and orange fills, so it reads on the light bar background of every app colour (it was hard to see on the light teal). The Wellness Booking app (build 40) draws the same icon.
