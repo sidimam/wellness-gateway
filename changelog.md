@@ -5,8 +5,13 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-16
-- **Web UI: campanella senza sfondo colorato, cambia colore solo l'icona** (commit solo locale, non pubblicato; uscirebbe
-  con la 0.2.27). Simone, con lo screenshot della barra (campanella in un cerchio blu pieno): «non ci deve essere lo sfondo
+- **Rilascio v0.2.27** (codice nel commit `b78e83f`, voce qui sotto; questa voce nel commit del rilascio, con il tag
+  annotato `v0.2.27`). Simone: «alla fine ricordati di pubblicare senza chiedermelo». Documenti: wiki Changelog (Web-UI già
+  nel commit del codice), `<Changes>` nel template Unraid del repo; README invariato (non parla della campanella). Prove
+  prima del tag: `node --check` di `app.js`, `go vet ./...`, `go test ./...` verdi, `gofmt -l` vuoto; immagine costruita in
+  locale (`VERSION=0.2.27-local`) e avviata con le opzioni del template su una `/config` vuota: `/healthz` con la versione,
+  `app.css` servito con la regola nuova; container, immagine e cartella di prova tolti.
+- **Web UI: campanella senza sfondo colorato, cambia colore solo l'icona** (commit `b78e83f`, uscito con la 0.2.27). Simone, con lo screenshot della barra (campanella in un cerchio blu pieno): «non ci deve essere lo sfondo
   blu dietro la campanella, è l'icona della campanella che cambia, quindi blu quando è tutto a posto, verde o verde quando è
   tutto a posto, arancio quando c'è un alert, rosso quando c'è un errore». Il pulsante ha ora lo sfondo degli altri pulsanti
   della barra (come «Esci»); l'icona è piena del colore dello stato, **verde** quando è tutto a posto (dalla frase di Simone;

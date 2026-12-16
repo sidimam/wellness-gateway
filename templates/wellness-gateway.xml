@@ -21,7 +21,10 @@
   <DonateLink/>
   <Beta>False</Beta>
   <Date>2026-12-16</Date>
-  <Changes>### 2026-12-16 (v0.2.26)
+  <Changes>### 2026-12-16 (v0.2.27)
+- Web UI: the status bell keeps the bar background; only the icon changes colour (green, orange, red).
+
+### 2026-12-16 (v0.2.26)
 - Vacations and suspended subscriptions per person (web UI Impostazioni and app Altro): no booking attempts on those days; classes already booked are listed with Disdici, not cancelled automatically.
 
 ### 2026-12-12 (v0.2.25)

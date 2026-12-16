@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.27 (2026-12-16)
+No change to the booking engine or the API.
+- **Web UI status bell**: the button keeps the background of the other bar buttons and only the icon changes colour — green when there are no warnings or errors (it was blue), orange with warnings, red with errors — filled, with an outline in the bar text colour so it reads on every app colour. The Wellness Booking app (build 39) uses the same green.
+
 ## v0.2.26 (2026-12-16)
 - **Vacations and suspended subscriptions**: per-profile periods (one day or a range, `vacation` or `suspension`, optional note) on which the gateway makes no booking attempts for that profile. Tracked classes on those days become `closed` with `closureKind` and the message *In vacanza: note* or *Abbonamento sospeso*, and go back to `pending` when the period is removed; no push, a log line only. Classes already booked inside the period are not cancelled: the API lists them (`booked`) and the web UI and the app (build 38) offer *Disdici*. New routes `GET/POST /absences`, `PUT/DELETE /absences/{id}`; every user manages the periods of the profiles they see (a period shared with hidden profiles is split on change). Classes carry `closure.kind`. Web UI: *Impostazioni → Vacanze e sospensioni*. See [API Reference](API-Reference) and [Web UI](Web-UI).
 
