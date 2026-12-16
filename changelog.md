@@ -5,6 +5,8 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-16
+- **Rilascio v0.2.29** (codice nel commit `f969c0c`; questa voce nel commit del tag). Voce `<Changes>` nel template
+  Unraid. Il tag `v0.2.29` fa costruire a GitHub Actions `ghcr.io/sidimam/wellness-gateway:0.2.29`.
 - **Le sessioni della web UI scadono dopo 12 ore senza uso.** Simone: «la sessione di wellness booking web non scade
   mai?», poi «Sì, fallo» alla proposta. Prima il token di una sessione web non scadeva mai sul gateway: il browser lo
   perdeva chiudendo la scheda (`sessionStorage`), ma sul server restava valido finché qualcuno non premeva «Esci»; nello
