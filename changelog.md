@@ -5,6 +5,25 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-16
+- **0.2.26 in produzione su Unraid** (tag annotato `v0.2.26` su `71b1d51`; questa voce nel commit successivo).
+  - **CI.** Run del tag `49768105809` verde (test e immagine, con Trivy). Immagine `0.2.26` con revisione `71b1d51`.
+  - **Deploy.** Nessuna prenotazione in partenza prima del 19/12 alle 07:00. Backup `state.json.bak-0.2.25-202612161053`
+    e `my-wellness-gateway.xml.bak-0.2.25-202612161053`; tolti quelli `-0.2.23-` (restano gli ultimi due, più
+    `bak-owners-202612071004` e `pre-0.2.15`). Nel template solo il tag `0.2.25` → `0.2.26`; `docker pull`,
+    `update_container wellness-gateway`.
+  - **Verifica.** Container `healthy`, `no-new-privileges`, `CapDrop ALL` con CHOWN/SETUID/SETGID e 256 MB come prima; le
+    variabili `OIDC_*`, `POSTURE_TOKEN` e `PUBLIC_URL` ci sono (solo i nomi controllati). Log di avvio: APNs, Telegram,
+    riepilogo di sicurezza e Pocket ID attivi, «wellness-gateway v0.2.26 in ascolto». `/healthz` `v0.2.26` in LAN e su
+    `booking.manieridimambro.it`; `GET /api/v1/absences` senza token → 401; web UI servita con `app.js?v=v0.2.26` e il
+    riquadro nuovo. Stato prima e dopo: 61 lezioni, 4 profili, 4 utenti, nessun periodo; nessun avviso o errore nel log.
+  - **Immagini.** Tolta `0.2.25`: sul NAS resta solo `0.2.26`.
+  - **Wiki** pubblicata (commit `d90d952` della wiki: API-Reference, Architecture, Changelog, Web-UI).
+  - Da fare per Simone: inserire la sospensione 23/12–4/1 (web UI › Impostazioni › Vacanze e sospensioni, o app build 38 ›
+    Altro). In quei giorni ci sono Group Reformer del 24/12 e del 29/12 e Acqua Gym del 28/12 in attesa.
+- **Mock: lezioni ferme contate come nel gateway** (`scripts/mockui.py`). Il riquadro di un periodo diceva «1 lezione ferma»
+  mentre Prenotazioni ne mostrava due: il mock contava solo le lezioni seguite dentro il calendario, non tutte quelle di
+  `/items`. Ora le lezioni seguite stanno in `items_now()`, usata sia da `/items` sia dal conteggio. Prova: `py_compile`,
+  `GET /api/v1/absences` del mock → `affected: 2`; nell'app (build 38) «2 lezioni ferme».
 - **Rilascio v0.2.26** (codice nel commit `c72e0f1`, voce qui sotto; questa voce nel commit del rilascio, con il tag
   annotato `v0.2.26`). Simone: «Sì, pubblica». Documenti: README (vacanze e abbonamenti sospesi), wiki API-Reference
   (rotte `/absences`, `closureKind`, `closure.kind`), Web-UI, Architecture, Changelog; `<Changes>` e `<Date>` nel template

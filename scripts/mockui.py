@@ -106,11 +106,16 @@ def classes_now():
         if c.get("tracked"): c = dict(c, tracked=tracked_now(c["tracked"]))
         out.append(c)
     return out
+def items_now():   # le lezioni seguite come le dà /items (ferme nei periodi di assenza)
+    return [tracked_now(x) if x["state"] in ("pending", "closed", "watching") else x for x in [{"id": "p1|c9|1", "profileId": "p1", "classId": "c9", "partitionDate": 20261105, "name": "Group Reformer", "start": iso(80), "end": iso(81), "state": "pending", "fireAt": iso(10), "fireTimes": [iso(10), iso(12)], "recurring": True, "attempts": 0, "lastMessage": ""},
+            CLASSES[2]["tracked"],
+            next(c for c in CLASSES if c["id"] == "g35")["tracked"],
+            {"id": "p1|c1|20261031", "profileId": "p1", "classId": "c1", "partitionDate": 20261031, "name": "Group Reformer", "start": iso(-3), "end": iso(-2), "state": "booked", "recurring": True, "attempts": 1, "lastMessage": "Prenotata"}]]
 def absence_out(a):
     last = a.get("to") or a["from"]
     booked = [{"profileId": "p1", "profileLabel": "Daniela", "classId": c["id"], "partitionDate": c["partitionDate"], "name": c["name"], "start": c["start"]}
               for c in CLASSES if c.get("isParticipant") and "p1" in a["profileIds"] and a["from"] <= c["start"][:10] <= last and c["start"] > iso(0)]
-    affected = sum(1 for c in classes_now() if c.get("tracked", {}).get("closureId") == a["id"])
+    affected = sum(1 for t in items_now() if t.get("closureId") == a["id"])
     return dict(a, title=ABS_TITLE[a["kind"]], profiles=[x for x in ABS_PROFILES if x["id"] in a["profileIds"]], affected=affected, booked=booked)
 def absence_in(d, old=None):
     d = d or {}
@@ -172,11 +177,7 @@ def route(method, path, query="", body=None):
     if p == "/api/v1/status": return {"version": "mock", "startedAt": iso(-5), "nextWake": iso(0), "profiles": 1, "items": 2, "activeItems": 1, "push": False, "telegram": True}
     if p == "/api/v1/log/summary": return log_summary(query)
     if p.startswith("/api/v1/log"): return LOG
-    if p.startswith("/api/v1/items"):
-        return [tracked_now(x) if x["state"] in ("pending", "closed", "watching") else x for x in [{"id": "p1|c9|1", "profileId": "p1", "classId": "c9", "partitionDate": 20261105, "name": "Group Reformer", "start": iso(80), "end": iso(81), "state": "pending", "fireAt": iso(10), "fireTimes": [iso(10), iso(12)], "recurring": True, "attempts": 0, "lastMessage": ""},
-                CLASSES[2]["tracked"],
-                next(c for c in CLASSES if c["id"] == "g35")["tracked"],
-                {"id": "p1|c1|20261031", "profileId": "p1", "classId": "c1", "partitionDate": 20261031, "name": "Group Reformer", "start": iso(-3), "end": iso(-2), "state": "booked", "recurring": True, "attempts": 1, "lastMessage": "Prenotata"}]]
+    if p.startswith("/api/v1/items"): return items_now()
     if p.endswith("/bookings"): return [c for c in classes_now() if c.get("isParticipant") and c["start"] > iso(0)]
     if p.endswith("/unbook") and method == "POST":
         for c in CLASSES:
