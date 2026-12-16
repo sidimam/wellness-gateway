@@ -227,7 +227,8 @@ function autoRefresh(myView, fn) {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof window.__refreshNow === 'function') window.__refreshNow(); });
 /* campanella dello stato del registro (0.2.24, Simone: «in alto vicino a Registro aggiungi la campanella dello status»):
    il livello peggiore delle righe del registro dall'ultima apertura del Registro in questo browser, al più 24 ore
-   (GET /log/summary). Blu = info, arancione = avvisi, rosso = errori, con il numero; aprire il Registro la riporta al blu. */
+   (GET /log/summary). Icona verde = info, arancione = avvisi, rossa = errori, con il numero; aprire il Registro la riporta al
+   verde. Lo sfondo è quello degli altri pulsanti della barra (16/12/2026). */
 const BELL_LABEL = { info: 'Nessun avviso né errore', warn: 'Avvisi', error: 'Errori' };
 let bellLevel = '';
 const logSeen = () => { try { return localStorage.getItem('wg.logSeen') || ''; } catch { return ''; } };

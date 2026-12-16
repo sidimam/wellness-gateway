@@ -89,11 +89,14 @@ nav button.active{background:var(--on-hdr);color:var(--hdr)}
 .tool svg{width:18px;height:18px}
 .tool.active{background:var(--on-hdr);color:var(--hdr)}
 .tool.m-only{display:none}
-/* campanella dello stato del registro (0.2.24): blu = info, arancione = avvisi, rosso = errori */
-.tool.bell{gap:4px;padding:0 10px;color:#fff}
-.tool.bell[data-level="info"]{background:var(--blue)}
-.tool.bell[data-level="warn"]{background:var(--orange)}
-.tool.bell[data-level="error"]{background:var(--red)}
+/* campanella dello stato del registro (0.2.24): sfondo come gli altri pulsanti della barra, cambia colore solo l'icona
+   (dal 16/12/2026, Simone: «non ci deve essere lo sfondo blu dietro la campanella, è l'icona della campanella che cambia»):
+   verde = tutto a posto, arancione = avvisi, rosso = errori. Icona piena col bordo del colore della barra, leggibile su
+   ogni colore dell'app. */
+.tool.bell{gap:4px;padding:0 10px}
+.tool.bell[data-level="info"] svg{fill:var(--green)}
+.tool.bell[data-level="warn"] svg{fill:var(--orange)}
+.tool.bell[data-level="error"] svg{fill:var(--red)}
 .tool.bell .bcount{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 .tool.bell[hidden],.tool.bell .bcount[hidden]{display:none}
 @media (hover:hover){nav button:not(.active):hover{background:var(--on-hdr-a)}.tool:hover{filter:brightness(1.12)}}

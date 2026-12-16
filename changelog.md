@@ -5,6 +5,19 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-16
+- **Web UI: campanella senza sfondo colorato, cambia colore solo l'icona** (commit solo locale, non pubblicato; uscirebbe
+  con la 0.2.27). Simone, con lo screenshot della barra (campanella in un cerchio blu pieno): «non ci deve essere lo sfondo
+  blu dietro la campanella, è l'icona della campanella che cambia, quindi blu quando è tutto a posto, verde o verde quando è
+  tutto a posto, arancio quando c'è un alert, rosso quando c'è un errore». Il pulsante ha ora lo sfondo degli altri pulsanti
+  della barra (come «Esci»); l'icona è piena del colore dello stato, **verde** quando è tutto a posto (dalla frase di Simone;
+  prima blu, e nell'app è ancora blu), arancione con avvisi, rossa con errori, col bordo del colore del testo della barra,
+  così si legge su ogni colore dell'app. Il numero resta bianco come gli altri pulsanti.
+  - File: `internal/server/static/app.css`, commento in `internal/server/static/app.js`, `wiki/Web-UI.md`.
+  - Prova: mock (`scripts/mockui.py`, porta 8599) nel browser integrato. A 1300 px stili calcolati: sfondo
+    `rgba(255,255,255,0.2)` uguale a «Esci», riempimento `rgb(255,59,48)` con errori, bordo bianco. Icona rossa con «1»,
+    arancione con «1», verde senza numero; colore dell'app verde, rosso e nero: icona sempre leggibile grazie al bordo. A
+    375 px la campanella sta in alto accanto a Registro; un tocco apre il Registro filtrato su «Errori» e la campanella torna
+    verde. Console senza errori.
 - **0.2.26 in produzione su Unraid** (tag annotato `v0.2.26` su `71b1d51`; questa voce nel commit successivo).
   - **CI.** Run del tag `49768105809` verde (test e immagine, con Trivy). Immagine `0.2.26` con revisione `71b1d51`.
   - **Deploy.** Nessuna prenotazione in partenza prima del 19/12 alle 07:00. Backup `state.json.bak-0.2.25-202612161053`
