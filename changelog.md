@@ -5,6 +5,16 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-16
+- **Web UI: campanella col bordino bianco, più visibile** (uscirà con la 0.2.28). Simone: «L'icona verde, ma come anche
+  quella arancione sullo sfondo celestino non ha un buon contrasto, quindi cerca di rendere l'icona più visibile, magari
+  fagli un bordino bianco». `.tool.bell svg` da 18 a 21 px, bordo bianco (`stroke:#fff`, `stroke-width:3.6`,
+  `paint-order:stroke`, così il bordo resta solo fuori dal riempimento) e `drop-shadow` nero al 50% di 1 px che stacca il
+  bianco dal vetro chiaro; riempimenti fissi, uguali in chiaro e in scuro: verde `#1a9e45` e arancione `#f57c00` (più
+  scuri di `--green` e `--orange`), rosso `#ff3b30`. L'app (build 40) disegna la stessa icona. File:
+  `internal/server/static/app.css`, `wiki/Web-UI.md` (anche «turns it blue again» → green, rimasto dalla 0.2.24).
+  Prova: `scripts/mockui.py` nel browser integrato, tre campanelle affiancate (copie temporanee via console) ingrandite 3×
+  sui colori dell'app predefinito, verde, arancione e nero: bordo bianco e icona leggibili su tutti; a 375 px a grandezza
+  reale icona 21×21 nel pulsante da 34 px; `node --check`, `go vet ./...`, `go test ./...` verdi, `gofmt -l` vuoto.
 - **0.2.27 in produzione su Unraid** (rilascio nel commit `3d0f44e`, tag `v0.2.27`, CI `49777664422` verde; questa voce
   nel commit successivo). Immagine `ghcr.io/sidimam/wellness-gateway:0.2.27` con etichetta di revisione `3d0f44e`.
   Prima del deploy: backup `state.json.bak-0.2.26-202612161145` e template `.bak-0.2.26-202612161145`; tolti i backup
