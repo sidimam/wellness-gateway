@@ -38,9 +38,9 @@ Only when `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set (othe
 ## Items (tracked classes)
 - `GET /items?profile=` ; `POST /items` `{profileId, classId, partitionDate, recurring}` ; `DELETE /items/{id}?rule=1` (also stop the weekly rule) ; `POST /items/{id}/retry`
 - Item: `id, profileId, classId, partitionDate, name, start, end, room, trainer, pictureUrl, serverOpensOn, fireAt, recurring, state, lastMessage, lastCheck, attempts, bookedAt, availablePlaces, maxParticipants, pausedUntil` (`pausedUntil`, v0.2.25: the room looked closed, no attempts before that time; `POST /items/{id}/retry` clears it)
-- Item: also `closureId` when the item is on hold for a club closure
-- States: `pending, bursting, watching, waitingList, booked, failed, expired, cancelled, closed` (`closed` since v0.2.16: no booking attempts on a club closure day; back to `pending` if the closure is removed, `expired` once the class has passed)
-- Classes (`/profiles/{id}/classes`) and bookings carry `closure: {id, note}` when a club closure covers them
+- Item: also `closureId` when the item is on hold for a club closure, and `closureKind` (`vacation` | `suspension`, v0.2.26) when it is on hold for one of the profile's absences
+- States: `pending, bursting, watching, waitingList, booked, failed, expired, cancelled, closed` (`closed` since v0.2.16: no booking attempts on a club closure day — or, since v0.2.26, on a vacation or subscription suspension day of that profile; back to `pending` if the closure or absence is removed, `expired` once the class has passed)
+- Classes (`/profiles/{id}/classes`) and bookings carry `closure: {id, note}` when a club closure covers them, with `kind: vacation|suspension` (v0.2.26) when it is one of the profile's absences instead
 
 ## Engine
 - `GET /settings`, `PUT /settings` (admin), `GET /log?profile=&limit=`, `GET /status`
@@ -53,6 +53,14 @@ Only when `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set (othe
 - `POST /closures` (administrators, also from the app) `{from, to?, startTime?, endTime?, note?}` → 201 with the closure. Dates `YYYY-MM-DD`, times `HH:MM`; empty `to` = one day, empty times = all day; at most 366 days, not in the past; note up to 120 characters. With only `from` on a holiday marked open, it closes it again; on a holiday still closed → 409. An identical closure → 409.
 - `DELETE /closures/{id}` (administrators): removes a closure; on a `holiday-…` id marks that holiday **open** (the gateway books that day again).
 - National holidays: 1/1, 6/1, Easter Sunday and Monday, 25/4, 1/5, 2/6, 15/8, 1/11, 8/12, 25/12, 26/12 (no local patron saints).
+
+## Vacations and suspended subscriptions (v0.2.26)
+Per-profile periods with no booking attempts. Every user manages them for the profiles they see (app devices: only their own profile, administrators included; the web UI of an administrator: every profile).
+- `GET /absences` → `{absences: [{id, profileIds, from, to, kind, note, createdBy, createdAt, title, profiles: [{id, label}], affected, booked: [{profileId, profileLabel, classId, partitionDate, name, start}]}], profiles: [{id, label}]}`. Current and future periods only, sorted by start; `profileIds` and `profiles` are limited to the profiles the caller sees; `title` = *In vacanza* or *Abbonamento sospeso*; `affected` = tracked classes on hold; `booked` = classes already booked inside the period (within the next 31 days), which the gateway does **not** cancel — use `POST /profiles/{id}/unbook`. `profiles` lists the profiles the caller can choose.
+- `POST /absences` `{profileIds?, from, to?, kind?, note?}` → 201 with the period. `kind` = `vacation` (default) or `suspension`; dates `YYYY-MM-DD`, empty `to` = one day; at most 366 days, not already over; note up to 120 characters; empty `profileIds` = every profile the caller sees. An unknown or hidden profile → 404, the same period twice → 409.
+- `PUT /absences/{id}` (same body): changes the period. If it also covers profiles the caller cannot see, those keep the old period and a new one is created for the caller's profiles.
+- `DELETE /absences/{id}`: removes the caller's profiles from the period (the period goes when no profile is left). 404 when the caller sees none of its profiles.
+- Periods that ended more than 30 days ago are dropped when one is added or removed; deleting a profile removes it from every period.
 
 ## Admin
 - `GET /users` (with `profileId`/`profileLabel` of the person's own profile), `PUT /users/{id}` `{username?, displayName?, isAdmin?, password?}`, `POST /users` `{username, password, displayName, isAdmin, mywellness?}` (creates the person's own profile too), `DELETE /users/{id}` (since v0.2.23 it also removes the user from profile owners, devices and personal settings), `POST /users/{id}/password`, `GET /devices`, `DELETE /devices/{id}`

@@ -5,8 +5,17 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-16
-- **Vacanze e abbonamenti sospesi per profilo: in quei giorni il gateway non prenota** (commit solo locale, non pubblicato;
-  uscirebbe con la 0.2.26). Simone: «fai in modo che nel gateway io possa inserire una sorta di calendario, ma anche
+- **Rilascio v0.2.26** (codice nel commit `c72e0f1`, voce qui sotto; questa voce nel commit del rilascio, con il tag
+  annotato `v0.2.26`). Simone: «Sì, pubblica». Documenti: README (vacanze e abbonamenti sospesi), wiki API-Reference
+  (rotte `/absences`, `closureKind`, `closure.kind`), Web-UI, Architecture, Changelog; `<Changes>` e `<Date>` nel template
+  Unraid del repo. Prove prima del tag: `go vet ./...`, `go test ./...` verdi, `gofmt -l` vuoto; immagine costruita in
+  locale con Docker Desktop (`VERSION=0.2.26-local`) e avviata con le opzioni del template (`no-new-privileges`,
+  `--cap-drop ALL` + CHOWN/SETUID/SETGID, 256 MB) su una cartella `/config` vuota: `healthy`, `/healthz` con la versione,
+  configurazione iniziale, `GET /api/v1/absences` → `{absences: [], profiles: []}`, POST senza profili → 400 «nessun profilo
+  mywellness collegato», tipo errato → 400, `app.js` servito con il riquadro nuovo. Container, immagine e cartella di prova
+  tolti.
+- **Vacanze e abbonamenti sospesi per profilo: in quei giorni il gateway non prenota** (commit `c72e0f1`, uscito con la
+  0.2.26). Simone: «fai in modo che nel gateway io possa inserire una sorta di calendario, ma anche
   nell'app, di quando sarò in vacanza e di quando ho interrotto l'abbonamento, in modo tale che tu non vai a fare le
   prenotazioni delle classi su TechnoGym» (esempio: abbonamento sospeso dal 23/12 al 4/1).
   - **Modello.** Nuovo `model.Absence` (`profileIds`, `from`, `to` facoltativo, `kind` = `vacation` | `suspension`, nota

@@ -20,8 +20,11 @@
   <DonateText/>
   <DonateLink/>
   <Beta>False</Beta>
-  <Date>2026-12-07</Date>
-  <Changes>### 2026-12-12 (v0.2.25)
+  <Date>2026-12-16</Date>
+  <Changes>### 2026-12-16 (v0.2.26)
+- Vacations and suspended subscriptions per person (web UI Impostazioni and app Altro): no booking attempts on those days; classes already booked are listed with Disdici, not cancelled automatically.
+
+### 2026-12-12 (v0.2.25)
 - Optional Pocket ID (OIDC) sign-in: set OIDC_ISSUER and OIDC_CLIENT_ID, and put OIDC_CLIENT_SECRET in a 600 file loaded with --env-file in Extra Parameters. From the internet only Pocket ID is then accepted; username and password keep working at home and over the VPN.
 - A class whose whole room looks closed is paused until the next day instead of being retried every few seconds.
 - Trainer list with pictures for the app's trainer filter.
