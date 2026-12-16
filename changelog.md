@@ -5,6 +5,17 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-16
+- **0.2.29 in produzione su Unraid** (rilascio nel commit `69d5c48`, tag `v0.2.29`, CI `49823169688` verde; questa voce
+  nel commit successivo). Immagine `ghcr.io/sidimam/wellness-gateway:0.2.29` con etichetta di revisione `69d5c48`. Prima
+  del deploy: backup `state.json.bak-0.2.28-202612161547` e template `.bak-0.2.28-202612161547`; tolti i backup 0.2.26
+  (restano gli ultimi due più `bak-owners-202612071004` e `pre-0.2.15`) e l'immagine 0.2.28. Stato prima: 44 dispositivi
+  (35 «Web UI» tutti fermi da più di 12 ore, 3 «Web UI (Pocket ID)» di cui 2 con `selfOnly` messo dalla vecchia
+  migrazione, 6 dell'app). All'avvio il log dice «sessioni della web UI scadute (più di 12 ore senza uso) tolte: 36»;
+  restano 8 dispositivi: le 6 app (`selfOnly`, senza `web`) e 2 «Web UI (Pocket ID)» con `web` e senza `selfOnly`.
+  Utenti 4, profili 4, lezioni seguite 61, assenze 1: invariati. Verifiche: container healthy con `no-new-privileges`,
+  CapDrop ALL + CHOWN/SETUID/SETGID, 256 MB; `/healthz` → `v0.2.29` in LAN e su https://booking.manieridimambro.it;
+  `app.js` servito con `X-WG-Auto`; riepilogo di sicurezza 96 «alto» (18 ok, 2 attenzione, 0 problemi). Kit: stato
+  `state.json.backup-2026-12-16-0.2.29` e template di produzione, 0600.
 - **Rilascio v0.2.29** (codice nel commit `f969c0c`; questa voce nel commit del tag). Voce `<Changes>` nel template
   Unraid. Il tag `v0.2.29` fa costruire a GitHub Actions `ghcr.io/sidimam/wellness-gateway:0.2.29`.
 - **Le sessioni della web UI scadono dopo 12 ore senza uso.** Simone: «la sessione di wellness booking web non scade
