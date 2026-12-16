@@ -5,6 +5,14 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-16
+- **0.2.28 in produzione su Unraid** (rilascio nel commit `e11f8c9`, tag `v0.2.28`, CI `49786416002` verde; questa voce
+  nel commit successivo). Immagine `ghcr.io/sidimam/wellness-gateway:0.2.28` con etichetta di revisione `e11f8c9`. Prima
+  del deploy: backup `state.json.bak-0.2.27-202612161234` e template `.bak-0.2.27-202612161234`; tolti i backup 0.2.25
+  (restano gli ultimi due più `bak-owners-202612071004` e `pre-0.2.15`) e l'immagine 0.2.27. Verifiche: container healthy
+  con `no-new-privileges`, CapDrop ALL + CHOWN/SETUID/SETGID, 256 MB; `/healthz` → `v0.2.28` in LAN e su
+  booking.manieridimambro.it; log di avvio regolare (APNs, Telegram, Pocket ID, motore, login mywellness riuscito);
+  `/ui/app.css` servito col bordo bianco della campanella; stato invariato (4 utenti, 4 profili, 61 lezioni, 1 periodo).
+  Wiki pubblicata (commit wiki `f2c3339`: Changelog, Web-UI). Kit: template di produzione e `state.json.backup-2026-12-16-0.2.28`.
 - **Rilascio v0.2.28** (codice nel commit `e40ef15`, voce qui sotto; questa voce nel commit del rilascio, con il tag annotato
   `v0.2.28`). Si pubblica senza chiedere (regola del 16/12, skill `chiudi-modifica`). Documenti: wiki Changelog (Web-UI nel
   commit del codice), `<Changes>` nel template Unraid del repo; README invariato. Prove prima del tag: quelle della voce
