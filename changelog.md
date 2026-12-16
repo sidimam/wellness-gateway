@@ -5,6 +5,14 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-16
+- **0.2.27 in produzione su Unraid** (rilascio nel commit `3d0f44e`, tag `v0.2.27`, CI `49777664422` verde; questa voce
+  nel commit successivo). Immagine `ghcr.io/sidimam/wellness-gateway:0.2.27` con etichetta di revisione `3d0f44e`.
+  Prima del deploy: backup `state.json.bak-0.2.26-202612161145` e template `.bak-0.2.26-202612161145`; tolti i backup
+  0.2.24 (restano gli ultimi due più `bak-owners-202612071004`) e l'immagine 0.2.26. Verifiche: container healthy con
+  `no-new-privileges`, CapDrop ALL + CHOWN/SETUID/SETGID, 256 MB; `/healthz` → `v0.2.27` in LAN e su
+  booking.manieridimambro.it; log di avvio regolare (APNs, Telegram, Pocket ID, motore); `/ui/app.css` servito con le
+  tre regole della campanella; stato invariato (4 utenti, 4 profili, 61 lezioni, 1 periodo di vacanza). Wiki pubblicata
+  (commit wiki `31cdb08`: Changelog, Web-UI). Kit: template di produzione e `state.json.backup-2026-12-16-0.2.27`.
 - **Rilascio v0.2.27** (codice nel commit `b78e83f`, voce qui sotto; questa voce nel commit del rilascio, con il tag
   annotato `v0.2.27`). Simone: «alla fine ricordati di pubblicare senza chiedermelo». Documenti: wiki Changelog (Web-UI già
   nel commit del codice), `<Changes>` nel template Unraid del repo; README invariato (non parla della campanella). Prove
