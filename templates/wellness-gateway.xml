@@ -21,7 +21,10 @@
   <DonateLink/>
   <Beta>False</Beta>
   <Date>2026-12-16</Date>
-  <Changes>### 2026-12-16 (v0.2.27)
+  <Changes>### 2026-12-16 (v0.2.28)
+- Web UI: the status bell has a white outline and darker green and orange, readable on the light bar.
+
+### 2026-12-16 (v0.2.27)
 - Web UI: the status bell keeps the bar background; only the icon changes colour (green, orange, red).
 
 ### 2026-12-16 (v0.2.26)

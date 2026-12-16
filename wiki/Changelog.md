@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.28 (2026-12-16)
+No change to the booking engine or the API.
+- **Web UI status bell easier to see**: larger icon (21 px), a white outline with a thin shadow, and darker green and orange fills, so it reads on the light bar background of every app colour (it was hard to see on the light teal). The Wellness Booking app (build 40) draws the same icon.
+
 ## v0.2.27 (2026-12-16)
 No change to the booking engine or the API.
 - **Web UI status bell**: the button keeps the background of the other bar buttons and only the icon changes colour — green when there are no warnings or errors (it was blue), orange with warnings, red with errors — filled, with an outline in the bar text colour so it reads on every app colour. The Wellness Booking app (build 39) uses the same green.

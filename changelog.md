@@ -5,7 +5,13 @@ senza rileggere le conversazioni: ogni commit aggiunge qui la sua voce (cosa, pe
 Le voci fino al 16/11/2026 sono ricostruite dalla storia git (messaggio del commit e hash).
 
 ## 2026-12-16
-- **Web UI: campanella col bordino bianco, più visibile** (uscirà con la 0.2.28). Simone: «L'icona verde, ma come anche
+- **Rilascio v0.2.28** (codice nel commit `e40ef15`, voce qui sotto; questa voce nel commit del rilascio, con il tag annotato
+  `v0.2.28`). Si pubblica senza chiedere (regola del 16/12, skill `chiudi-modifica`). Documenti: wiki Changelog (Web-UI nel
+  commit del codice), `<Changes>` nel template Unraid del repo; README invariato. Prove prima del tag: quelle della voce
+  qui sotto, più l'immagine costruita in locale (`VERSION=0.2.28-local`) e avviata con le opzioni del template su una
+  `/config` vuota: healthy, `/healthz` con la versione, `/ui/app.css` con il bordo bianco; container, immagine e cartella
+  di prova tolti.
+- **Web UI: campanella col bordino bianco, più visibile** (commit `e40ef15`, uscito con la 0.2.28). Simone: «L'icona verde, ma come anche
   quella arancione sullo sfondo celestino non ha un buon contrasto, quindi cerca di rendere l'icona più visibile, magari
   fagli un bordino bianco». `.tool.bell svg` da 18 a 21 px, bordo bianco (`stroke:#fff`, `stroke-width:3.6`,
   `paint-order:stroke`, così il bordo resta solo fuori dal riempimento) e `drop-shadow` nero al 50% di 1 px che stacca il
